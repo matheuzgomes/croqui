@@ -33,7 +33,7 @@ sequenceDiagram
   %% ref node:Panel [[src/viewer/SourceDiffPanel.tsx#SourceDiffPanel]]
   %% ref node:Server [[src/definitions.ts]]
   %% ref edge:0 [[src/viewer/sourceNavigation.ts#requestSource]]
-  %% ref edge:1 [[src/definitions.ts#readSourceReference]]
+  %% ref edge:1 [[src/sourceReference.ts#readSourceReference]]
 ```
 
 ## Commit references

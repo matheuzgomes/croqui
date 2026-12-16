@@ -183,7 +183,7 @@ step "The panel asks the server for the source"
 step "The server reads the file and finds the declaration"
   Server -> Definitions: readSourceReference [[src/serve.ts#handleDiffmapRequest]]
 step "Definitions returns the declaration's lines"
-  Definitions -> Server: lines 12–30 [[src/definitions.ts#readSourceReference]]
+  Definitions -> Server: lines 12–30 [[src/sourceReference.ts#readSourceReference]]
     > TypeScript finds the symbol's declaration; the server sends its line range with the file.
 step "The panel shows the declaration"
   Server -> SourceDiffPanel: { definition }

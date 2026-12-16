@@ -73,7 +73,7 @@ for (const command of ["share", "login", "update", "guide", "mcp"]) {
 test("serve without a directory exits 1 and names what is missing", async () => {
   const result = await runCli(["serve"]);
   assert.equal(result.exitCode, 1);
-  assert.equal(result.stderr.split("\n")[0], "croqui: serve needs a directory");
+  assert.equal(result.stderr.split("\n")[0], "croqui: serve needs a folder");
 });
 
 test("serve prints the URL it answers on, and list shows it until it stops", async () => {
@@ -136,7 +136,10 @@ test("validate checks specs without starting a server", async () => {
     // A spec is a directory; a Markdown file alone is not one.
     const file = await runCli(["validate", cover]);
     assert.equal(file.exitCode, 1);
-    assert.match(file.stdout + file.stderr, /a spec is a directory/);
+    assert.match(
+      file.stdout + file.stderr,
+      /a document is a folder, not a file\. Pass the folder of this page/,
+    );
     await fs.unlink(cover);
     const noCover = await runCli(["validate", dir]);
     assert.equal(noCover.exitCode, 1);
@@ -161,5 +164,52 @@ test("validate checks specs without starting a server", async () => {
     );
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validate rejects references to code that does not exist", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "croqui-refs-"));
+  const dir = path.join(root, "design");
+  const cover = path.join(dir, "README.md");
+  const git = (...args: string[]) =>
+    execFileAsync("git", args, {
+      cwd: root,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    });
+  try {
+    await fs.mkdir(dir);
+    await fs.writeFile(path.join(root, "total.py"), "one\ntwo\nthree\n");
+    await git("init", "-q");
+    await git("add", "total.py");
+    await git("-c", "commit.gpgsign=false", "commit", "-qm", "first");
+    const sha = (await git("rev-parse", "--short=7", "HEAD")).stdout.trim();
+
+    await fs.writeFile(
+      cover,
+      `# Design\n\nSee [[total.py#L1-L3]] and [[${sha}:total.py#L2]].\n`,
+    );
+    const valid = await runCli(["validate", dir, "--root", root]);
+    assert.equal(valid.exitCode, 0, valid.stderr);
+
+    for (const [reference, message] of [
+      ["[[missing.py]]", /README\.md: Could not read missing\.py/],
+      ["[[total.py#L2-L99]]", /README\.md: Invalid line range for total\.py/],
+      ["[[total.py#L4]]", /README\.md: Invalid line range for total\.py/],
+      [`[[${sha}:total.py#L2-L99]]`, /README\.md: .*line 99 is past the end/],
+      ["[[0000000:total.py]]", /README\.md: .*0000000/],
+    ] as const) {
+      await fs.writeFile(cover, `# Design\n\nSee ${reference}.\n`);
+      const invalid = await runCli(["validate", dir, "--root", root]);
+      assert.equal(invalid.exitCode, 1, `${reference}: ${invalid.stdout}`);
+      assert.match(invalid.stderr, message);
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
   }
 });

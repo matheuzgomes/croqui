@@ -644,3 +644,26 @@ test("changedFileItem shows a focused range that sits in unchanged code", () => 
   // A new version makes Pierre reread the widened item.
   assert.notEqual(focused?.version, changedFileItem(file)?.version);
 });
+
+test("uncommitted changes leave out node_modules without a .gitignore", async () => {
+  await withRepo(async (root) => {
+    for (const dir of ["node_modules/pkg", "packages/web/node_modules/dep"]) {
+      await fs.mkdir(path.join(root, dir), { recursive: true });
+      await fs.writeFile(path.join(root, dir, "index.js"), "one\ntwo\nthree\n");
+    }
+    await fs.writeFile(path.join(root, "src.ts"), "line1\nline2\n");
+
+    const changes = await readChanges(root, "working");
+    if (changes instanceof Error) throw changes;
+    assert.deepEqual(
+      summary(changes).map((file) => file.path),
+      ["src.ts"],
+    );
+    const deltas = await listDeltas(root);
+    if (deltas instanceof Error) throw deltas;
+    assert.equal(
+      deltas.find((delta) => delta.kind === "unstaged")?.additions,
+      2,
+    );
+  });
+});

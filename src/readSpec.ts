@@ -17,12 +17,12 @@ export async function readSpec(target: string) {
     const file = path.basename(target);
     return new DiffmapSpecError({
       path: target,
-      reason: `a spec is a directory, not a file. ${
+      reason: `a document is a folder, not a file. ${
         isPageFileName(file)
-          ? `Pass this page's spec, ${dir}`
+          ? `Pass the folder of this page, ${dir}`
           : isMarkdownFile(file)
             ? `Move this file to ${path.join(dir, file.replace(/\.mdx?$/i, ""), "README.md")} and give each phase its own numbered page`
-            : "Pass the directory that holds its README.md and numbered pages"
+            : "Pass the folder that holds its README.md and numbered pages"
       }`,
       failureReason: "spec_is_file",
     });

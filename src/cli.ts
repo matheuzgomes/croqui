@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { resolveFromInvokeCwd } from "./invokeCwd.js";
+import type { ViewerDocument } from "./parseViewer.js";
 import { packageVersion } from "./packageVersion.js";
 import { listRunningDiffmaps } from "./registry.js";
 
@@ -7,8 +8,8 @@ const usage = `Usage: croqui <command> [options]
 
 Local viewer for design documents.
 
-  croqui serve <dir> [--port <n>] [--root <dir>]  Serve a spec on 127.0.0.1
-  croqui validate <dir>                           Check a spec without serving it
+  croqui serve <dir> [--port <n>] [--root <dir>]  Serve a document on 127.0.0.1
+  croqui validate <dir> [--root <dir>]            Check a document without a server
   croqui list                                     List running viewers
 
 Options: --version, --help
@@ -28,7 +29,7 @@ async function serve(
   portText: string | undefined,
   root: string | undefined,
 ): Promise<void> {
-  if (dir === undefined) return fail("serve needs a directory");
+  if (dir === undefined) return fail("serve needs a folder");
   let port: number | undefined;
   if (portText !== undefined) {
     port = Number(portText);
@@ -51,18 +52,49 @@ async function serve(
   );
   for (const warning of started.warnings)
     process.stdout.write(`Warning: ${warning}\n`);
-  process.stdout.write("Stop with Ctrl+C or Close server in the viewer.\n");
+  process.stdout.write(
+    "To stop it, press Ctrl+C here or Close server in the viewer.\n",
+  );
   await started.closed;
 }
 
-async function validate(dir: string | undefined): Promise<void> {
-  if (dir === undefined) return fail("validate needs a directory");
+async function findBrokenReference(
+  workspaceRoot: string,
+  document: ViewerDocument,
+): Promise<Error | undefined> {
+  const { readSourceReference } = await import("./sourceReference.js");
+  const { readDocumentChanges } = await import("./git.js");
+  for (const reference of document.references) {
+    if (reference.kind !== "file" || reference.rev !== undefined) continue;
+    const params = new URLSearchParams({ path: reference.path });
+    if (reference.symbol !== undefined) params.set("symbol", reference.symbol);
+    if (reference.start !== undefined)
+      params.set("start", String(reference.start));
+    if (reference.end !== undefined) params.set("end", String(reference.end));
+    const source = await readSourceReference(workspaceRoot, params);
+    if (source instanceof Error) return source;
+  }
+  const changes = await readDocumentChanges(workspaceRoot, document);
+  if (changes instanceof Error) return changes;
+  return undefined;
+}
+
+async function validate(
+  dir: string | undefined,
+  root: string | undefined,
+): Promise<void> {
+  if (dir === undefined) return fail("validate needs a folder");
   const { parseSpec, readSpec } = await import("./readSpec.js");
   const { checkPreviewFiles } = await import("./previewBuild.js");
   const read = await readSpec(resolveFromInvokeCwd(dir));
   if (read instanceof Error) return fail(read.message);
   const pages = parseSpec(read);
   if (pages instanceof Error) return fail(pages.message);
+  const workspaceRoot = resolveFromInvokeCwd(root ?? ".");
+  for (const page of pages) {
+    const broken = await findBrokenReference(workspaceRoot, page.document);
+    if (broken instanceof Error) return fail(`${page.file}: ${broken.message}`);
+  }
   const previews = await checkPreviewFiles(
     read.dir,
     pages.map((page) => page.document),
@@ -105,7 +137,7 @@ async function main(argv: string[]): Promise<void> {
     case "serve":
       return serve(target, values.port, values.root);
     case "validate":
-      return validate(target);
+      return validate(target, values.root);
     case "list":
       return list();
     default:

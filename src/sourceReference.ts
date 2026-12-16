@@ -35,7 +35,7 @@ export async function readSourceReference(
       symbol,
     });
   }
-  const lineCount = contents.split("\n").length;
+  const lineCount = contents.replace(/\n$/, "").split("\n").length;
   const start = params.has("start") ? Number(params.get("start")) : 1;
   const end = params.has("end") ? Number(params.get("end")) : lineCount;
   if (
