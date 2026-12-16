@@ -1,15 +1,15 @@
 # Coupons at checkout
 
-The store starts to accept one coupon per order. The customer types the code in the cart, and the discount shows before payment.
+The store will accept one coupon per order. The customer types the code in the cart and sees the discount before paying.
 
 ## I decided alone
 
-Click the alternative when you prefer it. **A and B change what the customer sees.**
+If you prefer the alternative, press its button. **A and B change what the customer sees.**
 
 ::decision{by="agent" id="A"}
-An expired coupon keeps the order and drops the discount.
+An expired coupon loses the discount, and the order goes on.
 
-The customer reads why and can still pay. In exchange, a distracted one pays full price.
+The customer reads why and can still pay. A customer who misses the message pays the full price.
 
 > Block the order until the customer removes the coupon.
 
@@ -18,7 +18,7 @@ The customer reads why and can still pay. In exchange, a distracted one pays ful
 ::decision{by="agent" id="B"}
 The discount never covers the shipping.
 
-Shipping is paid to another company, so the store would lose money.
+Another company charges for the shipping, so the store would pay that discount.
 
 > Apply the discount to the whole total.
 
@@ -27,7 +27,7 @@ Shipping is paid to another company, so the store would lose money.
 ::decision{by="agent" id="C"}
 The coupon is checked again at payment.
 
-It may expire between the cart and the payment.
+It can expire between the cart and the payment.
 
 > Trust the check made in the cart.
 
@@ -43,7 +43,7 @@ One coupon per order.
 ::
 
 ::decision{by="user"}
-Coupons are created by hand for now, with no admin screen.
+For now, someone creates the coupons by hand, without an admin screen.
 
 ::
 
@@ -71,7 +71,7 @@ Coupons are created by hand for now, with no admin screen.
 
 ## Proposed code
 
-Green is proposed and not written yet. **This is where decisions A and B live.**
+The green lines are a proposal. Nobody has written them yet. **Decisions A and B are in this function.**
 
 ```diff:src/orders/total.py
 @@ -18,6 +18,9 @@

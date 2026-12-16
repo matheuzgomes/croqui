@@ -65,7 +65,7 @@ export function failureReason(error: Error): FailureReason {
 
 export class DiffmapServeError extends errore.createTaggedError({
   name: "DiffmapServeError",
-  message: "croqui server failed: $reason",
+  message: "$reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {
@@ -80,19 +80,19 @@ export class DiffmapServeError extends errore.createTaggedError({
 
 export class DiffmapFileError extends errore.createTaggedError({
   name: "DiffmapFileError",
-  message: "croqui could not read $path: $reason",
+  message: "Could not read $path: $reason",
 }) {}
 
 export class DiffmapRegistryError extends errore.createTaggedError({
   name: "DiffmapRegistryError",
-  message: "croqui registry failed: $reason",
+  message: "Could not use the list of running viewers ($reason)",
 }) {
   readonly failureReason = "registry";
 }
 
 export class DiffmapSpecError extends errore.createTaggedError({
   name: "DiffmapSpecError",
-  message: "croqui spec $path: $reason",
+  message: "$path: $reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {
@@ -108,42 +108,42 @@ export class DiffmapSpecError extends errore.createTaggedError({
 
 export class DiffmapMermaidError extends errore.createTaggedError({
   name: "DiffmapMermaidError",
-  message: "croqui could not parse mermaid in $path ($where): $reason",
+  message: "Could not parse mermaid in $path ($where): $reason",
 }) {
   readonly failureReason = "mermaid";
 }
 
 export class DiffmapServicesError extends errore.createTaggedError({
   name: "DiffmapServicesError",
-  message: "croqui could not parse services in $path ($where): $reason",
+  message: "Could not parse services in $path ($where): $reason",
 }) {
   readonly failureReason = "services";
 }
 
 export class DiffmapGalleryError extends errore.createTaggedError({
   name: "DiffmapGalleryError",
-  message: "croqui could not parse a gallery in $path: $reason",
+  message: "Could not parse a gallery in $path: $reason",
 }) {
   readonly failureReason = "gallery";
 }
 
 export class DiffmapDecisionError extends errore.createTaggedError({
   name: "DiffmapDecisionError",
-  message: "croqui could not parse a decision in $path: $reason",
+  message: "Could not parse a decision in $path: $reason",
 }) {
   readonly failureReason = "decision";
 }
 
 export class DiffmapParseError extends errore.createTaggedError({
   name: "DiffmapParseError",
-  message: "croqui could not parse markdown",
+  message: "Could not parse the Markdown",
 }) {
   readonly failureReason = "markdown";
 }
 
 export class DiffmapAnnotationError extends errore.createTaggedError({
   name: "DiffmapAnnotationError",
-  message: "croqui source annotation: $reason",
+  message: "$reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {

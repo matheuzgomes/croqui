@@ -1,46 +1,37 @@
 # What a document can hold
 
-A document is a folder of Markdown pages. Nothing here is required except the cover, `README.md`; use a part only when it helps the reader.
+This page lists the syntax that croqui reads. A document needs only a `README.md`. Every other part is optional.
 
-## Spec layout
+To see the commands and the controls of the page, read [Commands and the viewer](viewer.md).
 
-A spec is a directory of Markdown pages:
+## Files and pages
+
+A document is a folder of Markdown pages:
 
 ```text
 sessions-in-postgres/
   README.md               the cover, at /
   01-sessions-table.md    at /sessions-table
   02-write-through.md     at /write-through
-  media/                  images and videos the pages show
+  media/                  images and videos that the pages show
 ```
 
-- `README.md` is the cover. Its first `#` heading is the spec's title.
-- Every other `.md` or `.mdx` file needs a number prefix, which sets its place:
-  `2-` comes before `10-`. The rest of the name, the slug, is the page's URL,
-  so renumbering pages keeps their links and comments. Two pages cannot share a
-  slug, and `validate` and `serve` reject a page without a number.
-- The viewer shows one page at a time, with the spec's pages and the current
-  page's headings in the left gutter, and links to the previous and next page
-  at the bottom. A page's first heading is its title in that list.
-- A relative link to a page file, such as `[Phase 2](02-write-through.md#tests)`,
-  opens that page, in the viewer and on GitHub.
-- Each page keeps its own comments and Diff panel, which opens the page's first
-  `changes` card. **Copy reply** copies the comments from every page,
-  under each page's title.
-- `serve` reloads a page when its file changes, and every page when you add,
-  remove, or retitle one.
+- `README.md` is the cover. Its first `#` heading is the title of the document.
+- Every other `.md` or `.mdx` file needs a number prefix, which sets its place. `2-` comes before `10-`.
+- The rest of the file name is the URL of the page. You can renumber a page and keep its links and comments.
+- Two pages cannot share a name after the number. `validate` and `serve` reject the document when they do, or when a page has no number.
+- The first heading of a page is its title in the list of pages.
+- A relative link to a page file, such as `[Phase 2](02-write-through.md#tests)`, opens that page in the viewer and on GitHub.
 
 ## Decisions
 
-A decision the agent took alone shows its alternative beside it, with a button
-for the reader to prefer it. Each preference joins the comments that **Copy
-reply** copies.
+A decision block records one choice and says who made it. `by="agent"` marks a choice that the agent made alone. `by="user"` marks a choice that the user made.
 
 ```md
 ::decision{by="agent" id="A"}
 The discount never covers the shipping.
 
-Shipping is paid to another company, so the store would lose money.
+Another company charges for the shipping, so the store would pay that discount.
 
 > Apply the discount to the whole total.
 
@@ -54,41 +45,41 @@ One coupon per order.
 ::
 ```
 
-Leave a blank line between the quote and the closing `::`, or a formatter joins
-them.
+| Part             | In an agent's decision                                       | In a user's decision                        |
+| ---------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| `id`             | Required. Each `id` is unique in its page.                   | Not needed.                                 |
+| First paragraph  | The choice.                                                  | The choice.                                 |
+| Next paragraphs  | The reasons.                                                 | The reasons.                                |
+| Last quote (`>`) | The alternative, with a button that lets the reader pick it. | The user's own words. You can leave it out. |
 
-The first paragraph is what was chosen and the next ones say why. The last
-quote is the alternative in an agent's decision, and the user's own words in a user's
-one, where it may be left out. An agent's decision needs an `id`, unique in its
-page. A saved preference is dropped when its decision is rewritten.
+Leave a blank line between the quote and the closing `::`. Without it, a Markdown formatter moves the `::` into the quote.
 
-## Fences
+When you rewrite a decision, the viewer drops the preference that the reader saved for it.
 
-| Fence info string                              | Viewer                                                                                               |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `mermaid`                                      | Beautiful Mermaid                                                                                    |
-| `services`                                     | Animated service diagram you can play or step through                                                |
-| `mermaid diff` or `services diff`              | The same diagram with [added and removed parts marked](#diagram-diffs)                               |
-| `callstack` or `diff` containing `└──` / `├──` | Interactive stack rows, no file header                                                               |
-| `diff` or `diff:path` with a file path         | Before and after side by side; one column on a narrow page or for a new file                         |
-| `diff` with no path                            | Patch, no file header                                                                                |
-| `changes` with a commit, range, or empty body  | Files changed card with a Review button; empty means uncommitted changes                             |
-| `start:end:path`                               | File excerpt with its path as the header                                                             |
-| `html`                                         | Trusted HTML from this file. The viewer does not sanitize it. Only use it for local files you wrote. |
-| other langs                                    | Highlighted code with optional [titles, highlights, and notes](#highlight-lines-and-add-notes)       |
+## Code and diffs
 
-A `diff:path` fence may start with hunk headers, such as `@@ -95,3 +95,6 @@`, to
-show the file's real line numbers. The counts are taken from the lines.
+| Fence                                               | What the viewer shows                                                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `diff:path`, or `diff` with a file path in it       | The code before and after, side by side. A narrow page or a new file gets one column.          |
+| `diff` without a path                               | The patch, without a file header.                                                              |
+| `start:end:path`                                    | Those lines of the file, under its path.                                                       |
+| `changes`                                           | A card with the files that a commit changed. See [Changes cards](#changes-cards).              |
+| `callstack`, or `diff` that contains `└──` or `├──` | A call stack. See [Call stacks](#call-stacks).                                                 |
+| `mermaid`                                           | A Mermaid diagram.                                                                             |
+| `services`                                          | A diagram of services that plays step by step. See [Service diagrams](#service-diagrams).      |
+| `mermaid diff` or `services diff`                   | One diagram with the added and removed parts marked. See [Diagram diffs](#diagram-diffs).      |
+| `preview` or `flow`                                 | Live screens. See [Live screens](#live-screens).                                               |
+| `html`                                              | The HTML, unsanitized. Use it only for HTML that you wrote.                                    |
+| Any other language                                  | Highlighted code, with optional [titles, highlights, and notes](#titles-highlights-and-notes). |
 
-Fences keep whitespace. Use them for mermaid, call stacks, and diffs.
+A `diff:path` fence can start with a hunk header, such as `@@ -95,3 +95,6 @@`. The viewer then shows the real line numbers of the file. It counts the lines itself, so the counts in the header can be wrong.
 
-### Highlight lines and add notes
+### Titles, highlights, and notes
 
-In a code fence, `{2,4-6}` after the language highlights those lines. Comment
-lines at the bottom of the fence add notes that show on hover or keyboard focus:
+This fence has a title, two highlighted lines, and two notes:
 
 ````md
-```ts {2-3}
+```ts [src/request.ts] {2-3}
 function requestHandler(record: RecordInput) {
   const error = validateInput(record);
   if (error) return error;
@@ -99,75 +90,119 @@ function requestHandler(record: RecordInput) {
 ```
 ````
 
-- `[!note L3]` or `[!note L3-L5]` notes a line range, shown as a blue snippet highlight.
-- `[!note L3 save]` or `[!note L3-L5 save]` notes the first whole-word
-  occurrence of `save` on each specified line, shown with a dotted underline.
-- `[!note save]` applies fence-wide, matching the first whole-word occurrence
-  on each line. A scoped note takes precedence over a fence-wide note for the
-  same match. Matching is textual, not semantic symbol resolution.
-- Start note lines with `//`, `#`, or `--`. The viewer removes them, so line
-  numbers count only the code above. Backticks in a note render as code.
-- A symbol that does not appear within its scope, overlapping line notes, or a line number
-  outside the fence is a parse error. A note line above other code stays code.
+- `[Title]` after the language shows a title above the code.
+- `{2,4-6}` after the language highlights those lines.
+- `[!note L3]` and `[!note L3-L5]` add a note to a range of lines.
+- `[!note L3 save]` and `[!note L3-L5 save]` add a note to the first whole word `save` on each of those lines.
+- `[!note save]` does the same on every line of the fence. A note with lines wins over a note without them.
 
-Add `[Title]` after the language to show a title above the code, as in
-` ```ts [src/request.ts] {2-3} `. Call stacks and `mermaid` fences take a
-title the same way, as in ` ```mermaid diff [Request flow] `, or
-`::callstack{title="Request flow"}` and `::mermaid{title="Request flow"}` in
-MDC. A `services` fence uses its [start caption](#animated-service-diagrams)
-instead.
+Write the notes at the end of the fence. Start each one with `//`, `#`, or `--`. The viewer removes note lines, so line numbers count only the code above them. A note line that has code below it stays code.
 
-Call stacks take the same highlights and notes, counting rows from the first.
-Write their notes with `#`. A symbol note matches the row text you see, not
-hidden references. Inside a linked row, symbol notes show on hover only; the
-row itself keeps keyboard focus.
+The reader sees a note on hover or keyboard focus. Backticks in a note show as code.
 
-Run `croqui serve fixtures/code-notes` for an example.
+The viewer matches the text of a word. It does not resolve symbols. `validate` reports an error in these cases:
 
-## Images, videos, and galleries
+- The word is not on the lines that the note names.
+- Two line notes overlap.
+- A line number is outside the fence.
 
-Show screenshots and recordings with Markdown image syntax. Paths are relative
-to the spec file.
+Mermaid and call stack fences take a `[Title]` in the same way, as in ` ```mermaid diff [Request flow] `. A `services` fence takes its title from [its `start` line](#service-diagrams).
 
-```md
-![The save button after the fix](media/save.png)
-![Saving a record](media/save.mp4)
+For an example, run `croqui serve fixtures/code-notes`.
+
+## References to code
+
+A reference names a file, a range of lines, a symbol, or a commit. The viewer shows it as a link, and a click opens the code in the Diff panel. Paths are relative to `--root`.
+
+| Reference                        | What it opens                                                              |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `[[path/to/file]]`               | The whole file.                                                            |
+| `[[path/to/file#L12-L30]]`       | A range of lines.                                                          |
+| `[[path/to/file.ts#Store.save]]` | A TypeScript or JavaScript declaration. It needs the `typescript` package. |
+| `[[<sha>:path/to/file]]`         | The file in a commit.                                                      |
+| `[[<sha>:path/to/file#L12-L30]]` | A range of lines in a commit.                                              |
+
+`<sha>` is a lowercase commit SHA of 7 to 40 characters, or a range such as `a1b2c3d..e4f5a6b`.
+
+- **Without a commit**, the panel shows the uncommitted changes of the file. If the file has none, the panel shows the current file.
+- **With a commit**, the panel shows every file that the commit changed and scrolls to the one you named. Line numbers are the ones after the commit. If the commit did not change the file, the panel shows the file as it was in that commit.
+
+A commit cannot go with a symbol, and you cannot reference a deleted line. When the file or the lines do not exist in the commit, `serve` stops with an error. When a symbol name is ambiguous, the error lists the full names to use.
+
+### In prose
+
+Write a reference in a paragraph, a list item, or a table cell. `See [[src/store.ts#Store.save]] for the write path.` shows `store.ts#Store.save` as a link.
+
+A reference inside a code span or a link text stays as plain text.
+
+### In a Mermaid diagram
+
+Link a node or a participant with `%% ref node:<id> [[reference]]`. Link an edge or a message with `%% ref edge:<index> [[reference]]`. Edges count from zero, in the order you declare them.
+
+````md
+```mermaid
+flowchart LR
+  A[Cart] -->|Valid coupon only| B[Orders]
+  %% ref node:A [[src/cart.ts#Cart]]
+  %% ref node:B [[a1b2c3d:src/orders.ts#L8-L16]]
+  %% ref edge:0 [[a1b2c3d:src/cart.ts#L41-L52]]
 ```
 
-A `.mp4`, `.webm`, `.mov`, `.m4v`, or `.ogv` file renders as a video player;
-anything else is an image. On its own line, it shows centered in a card, with
-its alt text as the title row. A title, as in `![alt](path "title")`, shows on
-hover.
+```mermaid
+sequenceDiagram
+  participant App
+  participant Store
+  App->>Store: Save record
+  %% ref node:Store [[src/store.ts#Store]]
+  %% ref edge:0 [[src/store.ts#Store.save]]
+```
+````
 
-Group related images and videos in a gallery, with the layout after `:::gallery`:
+Write one `%% ref` line for each target. That line can hold more than one reference. Other Mermaid tools read `%%` lines as comments, so the diagram does not change there. A target that does not exist shows an error.
 
-```md
-:::gallery side-by-side
-![Before](media/before.png)
-![After](media/after.png)
-:::
+For an example, see [the references fixture](../fixtures/references/README.md).
+
+## Call stacks
+
+Each row is a call. Add a reference at the end of a row to link it:
+
+```callstack
+ placeOrder [[src/orders/place.py#L12-L30]]
++└── redeemCoupon # one use per order [[a1b2c3d:src/orders/coupon.py#L8-L16]]
 ```
 
-- `side-by-side` puts every item in one row, to compare before and after or one
-  page at several widths.
-- `grid` wraps items into rows, to scan states or variants.
-- `carousel` shows one item at a time with Previous and Next (← and →), to step
-  through a flow. Add a title after the layout, as in
-  `:::gallery carousel [Saving a record]`; it stays in the title row while the
-  current item's label changes below it.
+- A row can hold more than one reference. The viewer hides them and makes the row a link.
+- `+` and `-` mark added and removed rows.
+- Rows take the same highlights and notes as code, and count from one. Start each note with `#`.
+- A note on a word matches the text that you see in the row, not the hidden reference.
 
-Each item's alt text is its visible label. A gallery holds only images and
-videos, and `::gallery{layout="grid"}` works too.
+For an example with commits and more than one file, run `croqui serve fixtures/annotations`.
 
-`serve` loads media from beside the spec.
+## Changes cards
 
-Run `croqui serve fixtures/media` for an example.
+A `changes` fence shows the files of a commit, with the lines added and removed in each:
 
-## Animated service diagrams
+````md
+```changes
+a1b2c3d
+src/request.ts
+src/validate.ts
 
-A `services` fence shows services, their state, and the events they send each
-other, then replays those events step by step. Readers press **Play**, step with
-the arrow buttons or ← and →, or click the progress bar to jump to a step.
+ignore:
+package-lock.json
+```
+````
+
+- The first line is a commit or a range. Leave the fence empty, or write `working`, to show the uncommitted changes.
+- The next lines are the files to review, in order. Without them, the card shows every file.
+- The files after `ignore:` are the ones that a reviewer can skip.
+- The card folds every file that you do not list to review under **N other files**.
+
+`serve` prints a warning for each changed file that is in neither list. It stops with an error when you list a file that the commit did not change.
+
+## Service diagrams
+
+A `services` fence shows services, their state, and the events that they send to each other. The reader plays the events step by step.
 
 ````md
 ```services
@@ -177,7 +212,7 @@ service API "HTTP server" [[src/api.ts]]
   > Receives every request and routes it to a service.
   service Auth
     state attempts = 0
-      > Failures since the last success. Five locks the account.
+      > Failures since the last success. Five lock the account.
     table sessions
       | id | user | expires |
 
@@ -197,62 +232,55 @@ step "The API sets the session cookie"
 ```
 ````
 
-- `service <Name> "label"` declares a service. Indent a `service` line under
-  another to nest it. Names are unique within the diagram.
-- `state <key> = <value>` declares a value and its initial state. Indent it under
-  its service. State is what you could inspect if you paused between steps, so
-  give it one current value. A rule about how it changes goes in a `>` note, and
-  a decision or permission goes in the step where it happens.
-- `text <key>` declares Markdown the service holds, such as a checklist or a
-  draft, written in indented `| ` lines under it. It supports paragraphs,
-  bulleted and numbered lists, `[ ]` and `[x]` checklists, bold, italic, and
-  inline code.
-- `table <key>` declares records. The first indented `| a | b |` line is the
-  header, and each later line is a row. The first column names each row, so it
-  must be unique; a `|---|` separator line is ignored.
-- `start "caption"` at column 0, before the first step, titles the whole
-  diagram, such as `start "Alice logs in"`. It stays in the title row while the
-  reader steps. A `>` line under it gives an overview of the whole process,
-  shown under the title until the first step. A `services` fence takes no
-  `[Title]`; the start caption is its title.
-- `step "caption"` starts a step at column 0. The caption is required: a
-  sentence that says what happens, shown under the title row above the
-  controls. Indented lines
-  under it are `From -> To: label` events and `Service.key = value` updates.
-  A step's events travel one after another, in the order written, and the
-  updates land when the last one arrives.
-  - `Service.key = text` replaces a text; put `| ` lines under
-    `Service.key =` for more than one line.
-  - On a table, `Service.key[row].column = value` changes one cell,
-    `Service.key += | … |` adds a row, and `Service.key -= row` removes one.
-    A row must exist at that step for a change or removal to name it.
-  - Changed values, text, cells, and added rows are highlighted while their
-    step is current, and a removed row stays struck through for that step.
-- A `>` line adds text to the line above it. Indent it further than that line;
-  consecutive `>` lines join.
-  - Under a service or state, it is a description: the name gets a dotted
-    underline and the text shows in a tooltip on hover or focus.
-  - Under `start` or a step, it explains the caption and shows under it.
-  - Under an event or update, it is a note for that step. Notes appear in a
-    column beside the diagram once the step's events land, each joined by a
-    line to its event label or state row.
-  - Under a service name on its own line in a step, it is a note on that
-    service for the step, joined by a line to the service box.
-- `%%` starts a comment line.
-- Append `[[reference]]` to a `service` line or an event to link it to source.
+Indentation sets what belongs to what. Declare every service and its state before the first step. A step can change only the state that you declared.
 
-Services must be declared before the first step, and updates may only change
-declared state. [ELK](https://eclipse.dev/elk/) lays the services out left to
-right, or top to bottom when that fits the column better, and routes one
-connection between each pair of services that talk. A request and its reply
-share that connection. Indentation is significant, so `services` has no MDC form.
-See [the runnable examples](../fixtures/services/README.md).
+### Services and state
+
+| Line                     | What it declares                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `service <Name> "label"` | A service. Indent it under another service to nest it. Each name is unique in the diagram.                                              |
+| `state <key> = <value>`  | A value and where it starts. The key has no spaces.                                                                                     |
+| `text <key>`             | Markdown that the service holds, in indented `\| ` lines. It takes paragraphs, lists, checklists, bold, italic, and inline code.        |
+| `table <key>`            | Records, in indented `\| a \| b \|` lines. The first line is the header. The first column names the row, so each value in it is unique. |
+
+### Steps
+
+- `start "caption"` is the title of the diagram. Write it before the first step, without indentation.
+- `step "caption"` starts a step, without indentation. The caption is required.
+- `From -> To: label` sends an event. The events of a step travel one after another.
+- `Service.key = value` changes a state or a text when the last event arrives. For a text with more than one line, put `| ` lines under `Service.key =`.
+- `Service.key[row].column = value` changes one cell of a table.
+- `Service.key += | … |` adds a row, and `Service.key -= row` removes one.
+
+While a step is current, the viewer highlights what it changed and strikes through the rows it removed.
+
+### Notes, comments, and links
+
+A `>` line adds text to the line above it. Indent it further than that line. Consecutive `>` lines join.
+
+| Where the `>` line is                     | Where the reader sees it                                 |
+| ----------------------------------------- | -------------------------------------------------------- |
+| Under a service or a state                | In a tooltip, on hover or keyboard focus.                |
+| Under `start` or `step`                   | Under the caption.                                       |
+| Under an event or an update               | Beside the diagram, after the events of the step arrive. |
+| Under a service name on its own in a step | Beside the diagram, joined by a line to the service.     |
+
+- `%%` starts a comment line.
+- A `[[reference]]` at the end of a `service` line or an event links it to code.
+
+[ELK](https://eclipse.dev/elk/) sets the position of the services. The viewer draws one connection between two services, and a request and its reply share it.
+
+For more examples, see [the services fixture](../fixtures/services/README.md).
 
 ## Diagram diffs
 
-Add `diff` after `mermaid` or `services` to show a change in one diagram.
-Start every line with `-` for the version before, `+` for the one after, or a
-space for both, as in a call stack diff. Indentation starts after that column.
+Add `diff` after `mermaid` or `services` to show a change in one diagram. The first column of each line says which version has it:
+
+- `-` marks a line that exists only before.
+- `+` marks a line that exists only after.
+- A space marks a line that both versions have.
+
+The indentation of the diagram starts after that column. Each version must also be a valid diagram alone.
 
 ````md
 ```mermaid diff
@@ -264,14 +292,9 @@ space for both, as in a call stack diff. Indentation starts after that column.
 ```
 ````
 
-The viewer draws every line once, so both versions share one layout. Nodes,
-edges, sequence participants, and messages that only the version before has are red and
-dashed; those only the version after has are green. A node whose label differs between
-the versions is amber and shows its label after. Each version must also be
-a valid diagram on its own. To relabel a node, declare it on its own line
-(`-  B[Old]`, `+  B[New]`) so its edges are not drawn twice. In a diff,
-`%% ref edge:<index>` counts edges as drawn: within each run of changed lines,
-`+` lines come before `-` lines.
+In a Mermaid diff, removed parts are red and dashed, and added parts are green. A node with a new label is amber and shows the new label.
+
+To change the label of a node, declare the node on its own line, as in `-  B[Old]` and `+  B[New]`. Otherwise, the viewer draws its edges twice. `%% ref edge:<index>` counts the edges in the order the viewer draws them. Within each run of changed lines, that order puts `+` lines before `-` lines.
 
 ````md
 ```services diff
@@ -294,144 +317,81 @@ a valid diagram on its own. To relabel a node, declare it on its own line
 ```
 ````
 
-In a `services diff`, lines inside a `-` or `+` service or step take its
-sign. The version before replays the unmarked and `-` lines and the version after
-the unmarked and `+` lines, so a state row that differs shows the old value
-struck through beside the new one. A `-` and a `+` declaration of the same state key
-give each version its own starting value. Signed `| ` lines give a text or a
-table each version's own lines or rows; a table's header has no sign. Where the
-versions differ, a text shows the old version struck through above
-the new one, and a table shows rows only the version before has in red, rows only the version after
-has in green, and cells that differ with both values. Added and removed steps color their
-segment of the progress bar, and their caption starts with **Added** or
-**Removed**. See [the runnable examples](../fixtures/diagram-diffs/README.md).
+In a services diff:
 
-## Link call stacks to source changes
+- The lines inside a `-` or `+` service or step take its sign.
+- A `-` and a `+` line for the same state give each version its own starting value.
+- `| ` lines with a sign give a text or a table different lines in each version. The header of a table has no sign.
+- When a value differs, the old value is struck through beside the new one.
+- The caption of a changed step starts with **Added** or **Removed**, and its part of the progress bar has the matching color.
 
-Append a reference to a call stack line to link it. Paths are relative to `--root`.
+For more examples, see [the diagram diffs fixture](../fixtures/diagram-diffs/README.md).
 
-- `[[path/to/file.ts#symbolName]]` links a TypeScript or JavaScript declaration,
-  including qualified names such as `[[src/store.ts#Store.save]]`. Ambiguous
-  names show the qualified names you can use instead.
-- `[[path/to/file]]` links a whole file and `[[path/to/file#L12-L30]]` a line
-  range. These work with any language.
-- `[[<sha>:path/to/file#L12-L30]]` or `[[<sha>:path/to/file]]` links a change
-  or an unchanged file in a commit. `<sha>` is a 7–40 character lowercase
-  commit SHA, or a range `<sha>..<sha>`.
+## Live screens
 
-```callstack
- placeOrder [[src/orders/place.py#L12-L30]]
-+└── redeemCoupon # one use per order [[a1b2c3d:src/orders/coupon.py#L8-L16]]
-```
-
-A reference without a commit opens the Diff panel on uncommitted changes
-(working tree against HEAD), focused on that file or range. If the file has no
-uncommitted changes, the panel shows the current file.
-
-A commit reference opens the Diff panel on every file changed in that commit or
-range, with a sticky header per file, scrolled to the linked file and lines.
-Line numbers are the file's lines after the commit. If the file is unchanged,
-the panel shows its source at that commit (or the destination of a range),
-not the working tree. The file must exist there and the range must fit;
-`serve` runs git and fails at startup otherwise. Deleted lines cannot
-be referenced, and a commit cannot be combined with `#symbol`.
-
-Multiple references on one stack line are allowed. The references are hidden in
-the rendered stack, and linked rows support mouse clicks and keyboard activation.
-
-A `changes` fence shows a commit's files as a card. Each row shows the file name
-and +N −M. **Review** opens the Diff panel on all files; a row scrolls to that
-file without expanding its unchanged lines.
-An empty body (or `working`) means uncommitted changes.
-
-Lines after the rev list the files to review, in order. The card shows those
-first and folds the rest under a dimmed **N other files** row that expands and
-collapses. Review opens the Diff panel in the same order. With no list, the card
-shows every file.
-
-List files a reviewer can skip after an `ignore:` line. They fold away with the
-rest; with nothing to review, the card says no files are marked as important. When a commit's fence lists files, `serve` prints a warning naming each
-changed file that is in neither list, so no file is left out by accident.
-`serve` fails if a listed file is not changed in that commit.
+A `preview` fence shows screens side by side. A `flow` fence shows one screen that moves from state to state:
 
 ````md
-```changes
-a1b2c3d
-src/request.ts
-src/validate.ts
+```preview [The sign-in screen]
+media/SignIn.preview.tsx#Empty
+media/SignIn.preview.tsx#WrongPassword
+```
 
-ignore:
-package-lock.json
+```flow [Signing in]
+media/SignIn.preview.tsx#Empty
+  media/SignIn.preview.tsx#Filled: Fill in email and password
+    media/SignIn.preview.tsx#SignedIn: Sign in
+    media/SignIn.preview.tsx#WrongPassword: Sign in with the wrong password
 ```
 ````
 
-References open in one shared panel beside the walkthrough. Selecting a stack
-line or diagram element highlights it and scrolls the panel to the linked code
-range. When a target has several references, buttons above the source viewer
-select among them. On narrow windows the source panel sits below the walkthrough.
-Documents without references keep the single-panel layout.
+- Each line names an export of a `*.preview.tsx` file. The path is relative to the folder of the document.
+- In a `flow`, indent a state under the state it follows. Write the action that leads to it after the colon.
+- A line of a `preview` can also be an HTML file, such as `media/email.html`, or a URL.
 
-Malformed references produce a parse error.
+React screens need a build. To set it up, follow [Show React screens](screens.md).
 
-Cmd-click (or Ctrl-click) a TypeScript or JavaScript symbol in the source panel
-to open its definition, when the `typescript` package is installed beside the viewer. Use Back to retrace navigation and return to the reference.
-Resolution uses the workspace's TypeScript configuration and current files.
+## Images, videos, and galleries
 
-Run `croqui serve fixtures/annotations` for an example
-with commit references, multiple files, and unchanged context.
-
-## Link Mermaid nodes and edges
-
-Inside a Mermaid fence, add `%% ref node:<id> [[reference]]` to link a node or
-participant, or `%% ref edge:<index> [[reference]]` to link an edge or sequence
-message. Edge indices start at zero in declaration order. The same file, symbol,
-and commit references work here. Keep one directive per target; append
-multiple references to that directive when needed.
-
-````md
-```mermaid
-flowchart LR
-  A[Cart] -->|Valid coupon only| B[Orders]
-  %% ref node:A [[src/cart.ts#Cart]]
-  %% ref node:B [[a1b2c3d:src/orders.ts#L8-L16]]
-  %% ref edge:0 [[a1b2c3d:src/cart.ts#L41-L52]]
-```
-
-```mermaid
-sequenceDiagram
-  participant App
-  participant Store
-  App->>Store: Save record
-  %% ref node:Store [[src/store.ts#Store]]
-  %% ref edge:0 [[src/store.ts#Store.save]]
-```
-````
-
-Click a linked shape, edge line, or edge label, or focus it with Tab and press
-Enter or Space. Directives are Mermaid comments, so they remain hidden and do
-not change the diagram when rendered by other Mermaid tools. Missing diagram
-targets display an error. See [the runnable example](../fixtures/references/README.md).
-
-## Link from prose
-
-Write any reference in a paragraph, list item, or table cell, such as
-`See [[src/store.ts#Store.save]] for the write path.` or
-`The check landed in [[a1b2c3d:src/orders.ts]].` It
-renders as clickable inline code labeled with the file name and fragment
-(`store.ts#Store.save`) and opens the same source panel. References inside code spans and link text stay
-literal, so `` `[[path]]` `` shows the syntax itself.
-
-## MDC
-
-md4x Comark components map to the same views:
+Use Markdown image syntax. Paths are relative to the page file.
 
 ```md
-::mermaid
+![The save button after the fix](media/save.png)
+![Saving a record](media/save.mp4)
+```
+
+A `.mp4`, `.webm`, `.mov`, `.m4v`, or `.ogv` file shows as a video. On its own line, an image or a video gets a card, and its alt text is the title of the card. A title in the syntax, as in `![alt](path "title")`, shows on hover.
+
+A gallery groups images and videos. The word after `:::gallery` sets the layout:
+
+```md
+:::gallery side-by-side
+![Before](media/before.png)
+![After](media/after.png)
+:::
+```
+
+| Layout         | What the reader sees                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `side-by-side` | Every item in one row.                                                                                            |
+| `grid`         | The items in rows.                                                                                                |
+| `carousel`     | One item at a time, with **Previous** and **Next**. It can take a title: `:::gallery carousel [Saving a record]`. |
+
+The alt text of each item is its label. A gallery holds only images and videos.
+
+For an example, run `croqui serve fixtures/media`.
+
+## Components
+
+You can write most fences as a component, which starts with `::` and a name:
+
+```md
+::mermaid{title="Request flow"}
 flowchart TD
 A --> B
 ::
 
-::callstack
+::callstack{title="Request flow"}
 startServer
 +└── createViteServer
 ::
@@ -447,6 +407,10 @@ startServer
 ::changes{rev="a1b2c3d"}
 ::
 
+::gallery{layout="grid"}
+![Before](media/before.png)
+::
+
 ::html
 <aside>Note.</aside>
 ::
@@ -456,23 +420,6 @@ Folded content: prose, lists, and any fence above.
 ::
 ```
 
-`::details` folds its content under the `summary` label until the reader opens it.
-`.md` and `.mdx` are both markdown. Curly braces in prose are plain text.
+`::details` exists only as a component. It folds its content under the `summary` text until the reader opens it. `services` exists only as a fence, because its indentation has meaning.
 
-## Comments
-
-Highlight text on the page and press **Comment** to leave a note beside it.
-In a diff, file excerpt, or the Diff panel, hover a line and press the **+**
-in the gutter, or drag it across several lines, to comment under those lines.
-Comments save in your browser (localStorage, per page) and survive reloads.
-**Copy reply** in the top right copies them all as a numbered Markdown list,
-each with its location and the quoted text or lines, ready to paste to an
-agent. ⌘/Ctrl-Enter saves a comment and Escape cancels it.
-
-## Language
-
-The **PT | EN** button in the top right picks the language of the viewer's own
-texts and of the copied reply. The choice is saved in the browser; until there
-is one, a browser in Portuguese reads Portuguese and any other reads English.
-The document stays in the language it was written in. The texts live in
-`src/viewer/messages/`, and a test fails when a component writes one out.
+`.md` and `.mdx` files take the same syntax. Curly braces in prose are plain text.

@@ -285,7 +285,7 @@ test(
         await fetchOk(secondUrl);
         assert.equal(
           first.output(),
-          `Serving ${firstSpec} at ${firstUrl} (1 page)\nStop with Ctrl+C or Close server in the viewer.\n`,
+          `Serving ${firstSpec} at ${firstUrl} (1 page)\nTo stop it, press Ctrl+C here or Close server in the viewer.\n`,
         );
 
         const listed = await execFileAsync(

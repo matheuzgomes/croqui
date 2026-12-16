@@ -123,7 +123,7 @@ test("a decision the reader could not answer is rejected, saying which one and w
   ] as const) {
     const document = parseViewerDocument(lines.join("\n"), "spec.md");
     assert.ok(document instanceof Error, lines.join("\n"));
-    assert.match(document.message, /could not parse a decision in spec\.md: /);
+    assert.match(document.message, /Could not parse a decision in spec\.md: /);
     assert.match(document.message, reason);
   }
 });

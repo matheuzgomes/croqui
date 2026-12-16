@@ -46,9 +46,13 @@ test("the whole package stays under 50 MB", async () => {
 });
 
 test("it serves a document from outside the repository, with no install", async () => {
-  const child = spawn(process.execPath, ["croqui/bin.js", "serve", sampleSpec], {
-    cwd: dir,
-  });
+  const child = spawn(
+    process.execPath,
+    ["croqui/bin.js", "serve", sampleSpec],
+    {
+      cwd: dir,
+    },
+  );
   try {
     const [line] = (await once(child.stdout, "data")) as [Buffer];
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(String(line))?.[0];
@@ -63,9 +67,13 @@ test("it serves a document from outside the repository, with no install", async 
 
 test("it shows referenced lines without TypeScript, and says what a symbol needs", async () => {
   await fs.writeFile(path.join(dir, "code.ts"), "one\ntwo\nthree\n");
-  const child = spawn(process.execPath, ["croqui/bin.js", "serve", sampleSpec], {
-    cwd: dir,
-  });
+  const child = spawn(
+    process.execPath,
+    ["croqui/bin.js", "serve", sampleSpec],
+    {
+      cwd: dir,
+    },
+  );
   try {
     const [line] = (await once(child.stdout, "data")) as [Buffer];
     const url = /http:\/\/127\.0\.0\.1:\d+/.exec(String(line))?.[0];
@@ -135,7 +143,10 @@ test("no file can reach the original's sharing, telemetry or update hosts", asyn
 test("it carries the original's license and one notice per library", async () => {
   const license = await fs.readFile(path.join(croqui, "LICENSE"), "utf8");
   assert.match(license, /Copyright \(c\) 2026 Tanishq Kancharla/);
-  const notices = await fs.readFile(path.join(croqui, "THIRD-PARTY.md"), "utf8");
+  const notices = await fs.readFile(
+    path.join(croqui, "THIRD-PARTY.md"),
+    "utf8",
+  );
   for (const name of [
     "@pierre/diffs",
     "beautiful-mermaid",

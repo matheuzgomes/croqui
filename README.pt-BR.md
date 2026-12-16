@@ -5,34 +5,34 @@
   </picture>
 </p>
 
-<p align="center">Leia o design antes de o código existir, e responda.</p>
+<p align="center">Leia o design antes de alguém escrever o código, e responda.</p>
 
 <p align="center"><a href="README.md">English</a> | Português</p>
 
-Um agente de código escreve o design em Markdown. O croqui abre no navegador e mostra o que o agente decidiu sozinho, o que você decidiu e o código antes e depois.
+Um agente de código escreve o design em Markdown. O croqui abre no navegador e mostra três coisas: o que o agente decidiu sozinho, o que você decidiu e o código antes e depois.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/decisions-pt-dark.png">
   <img src="docs/images/decisions-pt-light.png" alt="Três decisões que o agente tomou sozinho, cada uma com a alternativa ao lado. Quem lê preferiu a alternativa da decisão B e escreveu o motivo.">
 </picture>
 
-Escolha uma alternativa, comente qualquer linha, clique em **Copiar resposta** e cole para o agente.
+Se preferir a alternativa, clique em **Prefiro esta**. Também dá para comentar qualquer texto ou linha de código. O botão **Copiar resposta** copia tudo, é só colar para o agente.
 
-Quando a mudança pede um diagrama, ele roda passo a passo:
+Se a mudança pedir um diagrama, você acompanha passo a passo:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-pt-dark.png">
   <img src="docs/images/diagram-pt-light.png" alt="Carrinho, Pedidos e Cupons, com as partes novas em verde e o total do pedido indo de R$ 120 para R$ 108.">
 </picture>
 
-O código aparece lado a lado, só onde importa:
+O código que importa aparece lado a lado:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/code-pt-dark.png">
   <img src="docs/images/code-pt-light.png" alt="Uma função antes e depois da mudança, lado a lado.">
 </picture>
 
-Ele roda na sua máquina e não manda nada para fora: sem conta, sem compartilhamento, sem telemetria.
+O croqui roda na sua máquina e não manda nada para fora. Não tem conta, compartilhamento nem telemetria.
 
 ## Experimente
 
@@ -46,24 +46,26 @@ npm run bundle
 node dist/croqui/bin.js serve examples/cupons
 ```
 
-A pasta `dist/croqui` roda só com o Node e fica abaixo de 50 MB. Dá para copiar para qualquer máquina com o mesmo sistema operacional.
+O último comando mostra um endereço. Abra no navegador.
+
+A pasta `dist/croqui` só precisa do Node.js e fica abaixo de 50 MB. Dá para copiar para qualquer máquina com o mesmo sistema operacional.
 
 ## Escreva um documento
 
-Um documento é uma pasta com um `README.md`. Uma decisão se escreve assim:
+Um documento é uma pasta com um `README.md`. Uma decisão fica assim:
 
 ```md
 ::decision{by="agent" id="A"}
 O desconto não vale para o frete.
 
-O frete é pago a outra empresa, e a loja sairia no prejuízo.
+Quem cobra o frete é outra empresa, e a loja pagaria esse desconto.
 
 > Aplicar o desconto no total do pedido.
 
 ::
 ```
 
-Veja o [exemplo inteiro](examples/cupons/README.md) e, em inglês, [tudo o que um documento aceita](docs/documents.md) e [todos os comandos](docs/running.md).
+Veja o [exemplo inteiro](examples/cupons/README.md) e, em inglês, [tudo o que um documento aceita](docs/documents.md) e [todos os comandos](docs/viewer.md).
 
 ## Créditos
 

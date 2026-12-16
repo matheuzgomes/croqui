@@ -1,15 +1,15 @@
 # Cupom no checkout
 
-A loja passa a aceitar um cupom por pedido. O cliente digita o código no carrinho e vê o desconto antes de pagar.
+A loja vai aceitar um cupom por pedido. O cliente digita o código no carrinho e vê o desconto antes de pagar.
 
 ## Decidi sozinho
 
-Se preferir a alternativa, clique nela. **A e B mudam o que o cliente vê.**
+Se preferir a alternativa, clique no botão dela. **A e B mudam o que o cliente vê.**
 
 ::decision{by="agent" id="A"}
-Cupom vencido não trava o pedido, só tira o desconto.
+Cupom vencido perde o desconto, e o pedido continua.
 
-O cliente lê o motivo e ainda consegue pagar. Em troca, quem não prestar atenção paga o preço cheio.
+O cliente lê o motivo e ainda consegue pagar. Quem não ler o aviso paga o preço cheio.
 
 > Travar o pedido até o cliente tirar o cupom.
 
@@ -18,7 +18,7 @@ O cliente lê o motivo e ainda consegue pagar. Em troca, quem não prestar aten�
 ::decision{by="agent" id="B"}
 O desconto não vale para o frete.
 
-O frete é pago a outra empresa, e a loja sairia no prejuízo.
+Quem cobra o frete é outra empresa, e a loja pagaria esse desconto.
 
 > Aplicar o desconto no total do pedido.
 
@@ -71,7 +71,7 @@ Por enquanto os cupons são criados na mão, sem tela de administração.
 
 ## Código proposto
 
-O que está em verde é proposta, ainda não escrita. **Aqui moram as decisões A e B.**
+As linhas em verde são uma proposta, ninguém escreveu ainda. **As decisões A e B estão nesta função.**
 
 ```diff:src/orders/total.py
 @@ -18,6 +18,9 @@

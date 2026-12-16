@@ -929,7 +929,7 @@ async function readPage(filePath: string, segment: string) {
   const page = findPage(read.spec, segment);
   if (page === undefined) {
     return new DiffmapServeError({
-      reason: `this spec has no page "${segment}"`,
+      reason: `this document has no page "${segment}"`,
       failureReason: "no_page",
     });
   }

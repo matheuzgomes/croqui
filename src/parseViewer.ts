@@ -166,7 +166,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       );
       if (apps.size > 1)
         return new DiffmapAnnotationError({
-          reason: `a spec shows one running dev app, but this preview names ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
+          reason: `a document shows one running dev app, but this preview names ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
           failureReason: "preview_story",
         });
       if (fence.stories.length === 0 || invalid !== undefined)

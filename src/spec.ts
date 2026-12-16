@@ -49,8 +49,7 @@ export function makeSpec<File extends { file: string; source: string }>(
   if (cover === undefined) {
     return new DiffmapSpecError({
       path: dir,
-      reason:
-        "no README.md. A spec's README.md is its cover: the problem, the solution, goals, and non-goals",
+      reason: "it has no README.md. The README.md is the cover of the document",
       failureReason: "no_readme",
     });
   }
@@ -61,7 +60,7 @@ export function makeSpec<File extends { file: string; source: string }>(
     if (match === null) {
       return new DiffmapSpecError({
         path: dir,
-        reason: `${entry.file} needs a number prefix that sets its place in the spec, as in 01-${entry.file}`,
+        reason: `${entry.file} needs a number prefix that sets its place in the document, as in 01-${entry.file}`,
         failureReason: "page_unnumbered",
       });
     }

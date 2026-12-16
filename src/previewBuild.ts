@@ -204,7 +204,7 @@ export async function buildSpecPreviews(
   const apps = new Set(lines.flatMap((line) => devAppOrigin(line) ?? []));
   if (apps.size > 1)
     return new Error(
-      `a spec shows one running dev app, but its previews name ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
+      `a document shows one running dev app, but its previews name ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
     );
   for (const line of lines.filter(isHtmlRef)) {
     const file = path.resolve(specDir, line);
@@ -214,7 +214,7 @@ export async function buildSpecPreviews(
       !file.startsWith(path.resolve(specDir) + path.sep)
     )
       return new Error(
-        `preview "${line}" names an HTML file that isn't in ${specDir}. Paths are relative to the spec's directory`,
+        `preview "${line}" names an HTML file that isn't in ${specDir}. Paths are relative to the document's folder`,
       );
   }
   const refs = lines.flatMap((line) => {
@@ -228,7 +228,7 @@ export async function buildSpecPreviews(
       .catch(() => undefined);
     if (source === undefined)
       return new Error(
-        `preview "${line}" names ${file}, which isn't in ${specDir}. Paths are relative to the spec's directory`,
+        `preview "${line}" names ${file}, which isn't in ${specDir}. Paths are relative to the document's folder`,
       );
     if (!exportsName(source, exportName))
       return new Error(

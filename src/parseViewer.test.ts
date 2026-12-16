@@ -1018,7 +1018,7 @@ test("parseViewerDocument fails on broken mermaid with file and diagram", () => 
   assert.match(String(parsed.reason), /Invalid mermaid header: "flwochart TD"/);
   assert.equal(
     parsed.message,
-    'croqui could not parse mermaid in broken.md (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.',
+    'Could not parse mermaid in broken.md (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.',
   );
 });
 
@@ -1149,13 +1149,13 @@ test("parseViewerDocument rejects galleries without a known layout or with prose
     const parsed = parseViewerDocument(source, "spec.md");
     assert.match(
       String(parsed),
-      new RegExp(`could not parse a gallery in spec\\.md: ${reason}`),
+      new RegExp(`Could not parse a gallery in spec\\.md: ${reason}`),
     );
   }
 });
 
 function mermaidCliMessage(filePath: string) {
-  return `croqui could not parse mermaid in ${filePath} (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.`;
+  return `Could not parse mermaid in ${filePath} (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.`;
 }
 
 test("serve exits non-zero on broken mermaid", async () => {
