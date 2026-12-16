@@ -8,9 +8,9 @@ import {
   type Rev,
 } from "../changes.js";
 import { DiffmapDefinitionError } from "../errors.js";
-import { trackViewerEvent } from "./telemetry.ts";
+import { translate } from "./language.ts";
 
-/** Where a viewer reads changes: the local server, GitHub, or a gist snapshot. */
+/** Reads the changes of a rev from the local server. */
 export type ChangesLoader = (rev: Rev) => Promise<Changes | Error>;
 
 const localCache = new Map<Rev, Promise<Changes | Error>>();
@@ -25,23 +25,13 @@ export const loadLocalChanges: ChangesLoader = (rev) => {
       // SAFETY: the local diffmap server owns this response shape.
       const result = value as ChangesResponse;
       if (result.changes !== undefined) return result.changes;
-      trackViewerEvent({
-        event: "viewer_error",
-        kind: "changes",
-        reason: result.reason ?? "other",
-      });
       return new DiffmapDefinitionError({
-        reason: result.error ?? "Could not load changes.",
+        reason: result.error ?? translate("errorLoadChanges"),
       });
     })
     .catch((cause) => {
-      trackViewerEvent({
-        event: "viewer_error",
-        kind: "changes",
-        reason: "unreachable",
-      });
       return new DiffmapDefinitionError({
-        reason: "Could not reach the source service.",
+        reason: translate("errorReachSource"),
         cause,
       });
     });
@@ -62,7 +52,7 @@ export async function loadLocalDeltas(rev: Rev): Promise<Delta[] | Error> {
     .catch(
       (cause) =>
         new DiffmapDefinitionError({
-          reason: "Could not reach the source service.",
+          reason: translate("errorReachSource"),
           cause,
         }),
     );
@@ -70,7 +60,7 @@ export async function loadLocalDeltas(rev: Rev): Promise<Delta[] | Error> {
   return (
     result.deltas ??
     new DiffmapDefinitionError({
-      reason: result.error ?? "Could not list changes.",
+      reason: result.error ?? translate("errorListChanges"),
     })
   );
 }

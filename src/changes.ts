@@ -110,22 +110,30 @@ export function revWindow(deltas: Delta[], rev: Rev): DeltaWindow | undefined {
   return { newest, oldest };
 }
 
-function deltaName(delta: Delta) {
+function deltaName(delta: Delta, nameRev: (rev: Rev) => string) {
   if (delta.kind === "commit") return delta.sha.slice(0, 7);
-  return delta.kind === "staged" ? "Staged" : "Unstaged";
+  return nameRev(delta.kind);
 }
 
 /** "All commits", one commit's title, Unstaged or Staged, or `<oldest>…<newest>` for a range. */
-export function windowLabel(deltas: Delta[], window: DeltaWindow) {
+export function windowLabel(
+  deltas: Delta[],
+  window: DeltaWindow,
+  nameRev: (rev: Rev) => string,
+) {
   if (window.newest === 0 && window.oldest === deltas.length - 1)
-    return "All commits";
+    return nameRev(ALL);
   const newest = deltas[window.newest]!;
   if (window.newest === window.oldest)
-    return newest.kind === "commit" ? newest.subject : deltaName(newest);
+    return newest.kind === "commit"
+      ? newest.subject
+      : deltaName(newest, nameRev);
   const oldest = deltas[window.oldest]!;
   const from =
-    oldest.kind === "commit" ? oldest.parent.slice(0, 7) : deltaName(oldest);
-  return `${from}…${deltaName(newest)}`;
+    oldest.kind === "commit"
+      ? oldest.parent.slice(0, 7)
+      : deltaName(oldest, nameRev);
+  return `${from}…${deltaName(newest, nameRev)}`;
 }
 
 export type ChangedFile = {
@@ -185,15 +193,6 @@ export function orderForReview(
     other: files.filter((file) => !reviewed.includes(file)),
   };
 }
-
-/** Gist file holding the changes a shared spec references, keyed by rev. */
-export const GIST_CHANGES_FILE = "diffmap-changes.json";
-
-/**
- * Gist file holding the current contents of files a shared spec reads live,
- * keyed by path: file excerpts and references without a commit.
- */
-export const GIST_FILES_FILE = "diffmap-files.json";
 
 export type ChangesResponse = {
   changes?: Changes;

@@ -1,7 +1,9 @@
 import { Button, GitDiff, backgroundColor } from "maui";
 import { style, useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 
 export function DiffButton(props: { pressed: boolean; onClick?: () => void }) {
+  const t = useText();
   const className = useStyles(pressedClass);
   return (
     <Button
@@ -12,7 +14,7 @@ export function DiffButton(props: { pressed: boolean; onClick?: () => void }) {
       onClick={props.onClick}
     >
       <GitDiff size="sm" />
-      Diff
+      {t("diff")}
     </Button>
   );
 }

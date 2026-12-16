@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Button, buttonStyles, Check, colors, Copy } from "maui";
+import { Button, buttonStyles, Check, Copy } from "maui";
 import { style, useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 import { isMultiPage, useSpec } from "./specNav.tsx";
 import {
   commentsKey,
@@ -8,13 +9,13 @@ import {
   loadComments,
   useComments,
 } from "./comments.ts";
-import { trackViewerEvent } from "./telemetry.ts";
 
 /** Copies every comment as Markdown to paste to an agent, from every page of a spec. Hidden until there is one. */
 export function CopyCommentsButton(props: {
   title: string;
   source: string | undefined;
 }) {
+  const t = useText();
   const { comments } = useComments();
   const spec = useSpec();
   // Other pages' comments are saved under their own URLs; this page's are live.
@@ -41,6 +42,7 @@ export function CopyCommentsButton(props: {
   if (total === 0) return undefined;
   return (
     <Button
+      variant="primary"
       onPress={() => {
         const markdown = formatComments({
           title: props.title,
@@ -52,20 +54,19 @@ export function CopyCommentsButton(props: {
         void navigator.clipboard.writeText(markdown).then(
           () => {
             setCopied(true);
-            trackViewerEvent({ event: "comments_copied" });
           },
           (cause) => console.warn("diffmap copy failed", cause),
         );
       }}
     >
       {copied ? <Check size="sm" /> : <Copy size="sm" />}
-      {copied ? "Copied" : "Copy comments"}
+      {t(copied ? "copied" : "copyReply")}
       <span className={count}>{total}</span>
     </Button>
   );
 }
 
 const countStyle = style({
-  color: colors.gray[11],
   fontVariantNumeric: "tabular-nums",
+  opacity: 0.8,
 });

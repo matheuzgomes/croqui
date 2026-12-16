@@ -19,6 +19,7 @@ import {
   type IconProps,
 } from "maui";
 import { style, useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 
 export type StatusTone = "neutral" | "info" | "warning" | "danger";
 
@@ -60,7 +61,7 @@ export function StatusPage(props: {
   return (
     <div className={shell}>
       <header className={header}>
-        <div className={wordmark}>{props.wordmark ?? "diffmap"}</div>
+        <div className={wordmark}>{props.wordmark ?? "croqui"}</div>
       </header>
       <main className={body}>
         <div className={column}>
@@ -109,10 +110,11 @@ export function StatusLink(props: {
 
 /** Reloads the page, which retries every request it made. */
 export function RetryButton(props: { label?: string }) {
+  const t = useText();
   return (
     <Button variant="primary" onPress={() => window.location.reload()}>
       <Refresh size="sm" />
-      {props.label ?? "Try again"}
+      {props.label ?? t("tryAgain")}
     </Button>
   );
 }
@@ -131,11 +133,12 @@ export function SpecErrorPage(props: {
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  const t = useText();
   return (
     <StatusPage
       tone="danger"
       icon={FileError}
-      title={props.title ?? "This walkthrough has an error"}
+      title={props.title ?? t("documentError")}
       detailTitle={<StatusCode>{props.file}</StatusCode>}
       detail={props.message}
       actions={props.actions}
@@ -154,7 +157,7 @@ export function StatusLoading(props: { label?: string }) {
   return (
     <div className={shell}>
       <header className={header}>
-        <div className={wordmark}>diffmap</div>
+        <div className={wordmark}>croqui</div>
       </header>
       <main className={body}>
         <LoadingScreen progressLabel={props.label} />

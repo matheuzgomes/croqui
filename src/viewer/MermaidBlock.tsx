@@ -18,7 +18,7 @@ import type { SourceNavigation } from "../annotations.js";
 import { markDiagramChanges } from "./diagramDiff.js";
 import { linkDiagram } from "./diagramLinks.js";
 import { fenceTitle, pierreShell } from "./pierre.js";
-import { trackViewerEvent } from "./telemetry.ts";
+import { useText } from "./language.ts";
 
 type MermaidProps = {
   svg: NonNullable<Extract<Fence, { kind: "mermaid" }>["svg"]>;
@@ -27,6 +27,7 @@ type MermaidProps = {
 } & SourceNavigation;
 
 export function MermaidBlock(props: MermaidProps) {
+  const t = useText();
   const [fullscreen, setFullscreen] = useState(false);
   const frame = useStyles(pierreShell, styles.frame);
   const expand = useStyles(styles.expand);
@@ -44,10 +45,9 @@ export function MermaidBlock(props: MermaidProps) {
         className={expand}
         size="sm"
         variant="quiet"
-        aria-label="Full screen"
+        aria-label={t("fullScreen")}
         onClick={() => {
           setFullscreen(true);
-          trackViewerEvent({ event: "diagram_used", action: "fullscreen" });
         }}
       >
         <Maximize size="xs" />
@@ -56,7 +56,7 @@ export function MermaidBlock(props: MermaidProps) {
         isOpen={fullscreen}
         onOpenChange={setFullscreen}
         size="lg"
-        aria-label={props.title ?? "Diagram"}
+        aria-label={props.title ?? t("diagram")}
         className={dialog}
       >
         <div className={header}>
@@ -65,7 +65,7 @@ export function MermaidBlock(props: MermaidProps) {
             size="sm"
             variant="quiet"
             slot="close"
-            aria-label="Exit full screen"
+            aria-label={t("exitFullScreen")}
           >
             <Close size="xs" />
           </Button>

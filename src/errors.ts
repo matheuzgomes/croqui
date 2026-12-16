@@ -1,6 +1,6 @@
 import * as errore from "errore";
 
-/** What stopped `serve` or a viewer load, sent with telemetry. Fixed codes only: never paths, messages, or spec text (R0011). */
+/** What stopped `serve` or a viewer load. Fixed codes only: never paths, messages, or spec text (R0011). */
 export const failureReasons = [
   // DiffmapFileError, from the file system's code
   "not_found",
@@ -14,6 +14,7 @@ export const failureReasons = [
   // One per error type
   "markdown",
   "gallery",
+  "decision",
   "services",
   "mermaid",
   "registry",
@@ -64,7 +65,7 @@ export function failureReason(error: Error): FailureReason {
 
 export class DiffmapServeError extends errore.createTaggedError({
   name: "DiffmapServeError",
-  message: "product-doc server failed: $reason",
+  message: "croqui server failed: $reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {
@@ -79,19 +80,19 @@ export class DiffmapServeError extends errore.createTaggedError({
 
 export class DiffmapFileError extends errore.createTaggedError({
   name: "DiffmapFileError",
-  message: "product-doc could not read $path: $reason",
+  message: "croqui could not read $path: $reason",
 }) {}
 
 export class DiffmapRegistryError extends errore.createTaggedError({
   name: "DiffmapRegistryError",
-  message: "product-doc registry failed: $reason",
+  message: "croqui registry failed: $reason",
 }) {
   readonly failureReason = "registry";
 }
 
 export class DiffmapSpecError extends errore.createTaggedError({
   name: "DiffmapSpecError",
-  message: "product-doc spec $path: $reason",
+  message: "croqui spec $path: $reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {
@@ -107,35 +108,42 @@ export class DiffmapSpecError extends errore.createTaggedError({
 
 export class DiffmapMermaidError extends errore.createTaggedError({
   name: "DiffmapMermaidError",
-  message: "product-doc could not parse mermaid in $path ($where): $reason",
+  message: "croqui could not parse mermaid in $path ($where): $reason",
 }) {
   readonly failureReason = "mermaid";
 }
 
 export class DiffmapServicesError extends errore.createTaggedError({
   name: "DiffmapServicesError",
-  message: "product-doc could not parse services in $path ($where): $reason",
+  message: "croqui could not parse services in $path ($where): $reason",
 }) {
   readonly failureReason = "services";
 }
 
 export class DiffmapGalleryError extends errore.createTaggedError({
   name: "DiffmapGalleryError",
-  message: "product-doc could not parse a gallery in $path: $reason",
+  message: "croqui could not parse a gallery in $path: $reason",
 }) {
   readonly failureReason = "gallery";
 }
 
+export class DiffmapDecisionError extends errore.createTaggedError({
+  name: "DiffmapDecisionError",
+  message: "croqui could not parse a decision in $path: $reason",
+}) {
+  readonly failureReason = "decision";
+}
+
 export class DiffmapParseError extends errore.createTaggedError({
   name: "DiffmapParseError",
-  message: "product-doc could not parse markdown",
+  message: "croqui could not parse markdown",
 }) {
   readonly failureReason = "markdown";
 }
 
 export class DiffmapAnnotationError extends errore.createTaggedError({
   name: "DiffmapAnnotationError",
-  message: "product-doc source annotation: $reason",
+  message: "croqui source annotation: $reason",
 }) {
   readonly failureReason: FailureReason;
   constructor(args: {
@@ -166,32 +174,4 @@ export class DiffmapGitError extends errore.createTaggedError({
 export class DiffmapDefinitionError extends errore.createTaggedError({
   name: "DiffmapDefinitionError",
   message: "$reason",
-}) {}
-
-export class DiffmapShareError extends errore.createTaggedError({
-  name: "DiffmapShareError",
-  message: "product-doc share failed: $reason",
-}) {}
-
-export class ProductdocAuthError extends errore.createTaggedError({
-  name: "ProductdocAuthError",
-  message: "product-doc sign-in failed: $reason",
-}) {}
-
-export class ProductdocRequestError extends errore.createTaggedError({
-  name: "ProductdocRequestError",
-  message: "$reason",
-}) {
-  /** The HTTP status productdoc.dev answered, or 0 when it couldn't be reached. */
-  status = 0;
-}
-
-export class DiffmapUpdateError extends errore.createTaggedError({
-  name: "DiffmapUpdateError",
-  message: "product-doc update failed: $reason",
-}) {}
-
-export class DiffmapTelemetryError extends errore.createTaggedError({
-  name: "DiffmapTelemetryError",
-  message: "product-doc telemetry failed: $reason",
 }) {}

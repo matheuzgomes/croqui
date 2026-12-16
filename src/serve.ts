@@ -22,7 +22,6 @@ import {
   DiffmapFileError,
   DiffmapServeError,
   failureReason,
-  failureReasons,
 } from "./errors.js";
 import { findPage, isMarkdownFile, type SpecPage } from "./spec.js";
 import {
@@ -33,6 +32,7 @@ import {
 import { proxyDevAppUpgrade, proxyToDevApp } from "./devApp.js";
 import { fingerprint } from "./preview/protocol.js";
 import { parseSpec, readSpec } from "./readSpec.js";
+import { loadDefinitions, readSourceReference } from "./sourceReference.js";
 import {
   findUnlistedFiles,
   listDeltas,
@@ -57,41 +57,11 @@ export type DiffmapServer = {
   closed: Promise<void>;
 };
 
-/** What the local viewer may report to `/__diffmap/telemetry`, with each property's allowed values; nothing from the spec. */
-const viewerEventSchema = {
-  viewer_opened: {},
-  viewer_engaged: { trigger: ["time", "scroll"] },
-  comment_added: { target: ["text", "lines"] },
-  comments_copied: {},
-  code_copied: {},
-  diff_opened: {},
-  reference_opened: {},
-  file_reviewed: {},
-  range_changed: {},
-  diagram_used: { action: ["play", "fullscreen"] },
-  viewer_error: {
-    kind: ["document", "source", "excerpt", "changes"],
-    reason: failureReasons,
-  },
-  server_closed: {},
-} as const satisfies Record<string, Record<string, readonly string[]>>;
-
-type ViewerEventSchema = typeof viewerEventSchema;
-export type ViewerEvent = {
-  [E in keyof ViewerEventSchema]: { event: E } & {
-    -readonly [
-      P in keyof ViewerEventSchema[E]
-    ]: ViewerEventSchema[E][P] extends readonly (infer V)[] ? V : never;
-  };
-}[keyof ViewerEventSchema];
-
 export type StartServerInput = {
   /** The spec's directory. */
   filePath: string;
   workspaceRoot: string;
   port?: number;
-  /** Called for each event the viewer page reports; the CLI forwards them to telemetry. */
-  onViewerEvent?: (event: ViewerEvent) => void;
   /** How often the reload socket pings each page. */
   pingIntervalMs?: number;
 };
@@ -473,16 +443,6 @@ export async function startServer(input: StartServerInput) {
       });
       return;
     }
-    if (req.method === "POST" && pathname === "/__diffmap/telemetry") {
-      // A JSON body needs a CORS preflight, which this server never grants, so only the viewer page can post here.
-      const event = req.headers["content-type"]?.startsWith("application/json")
-        ? await readViewerEvent(req)
-        : undefined;
-      if (event !== undefined) input.onViewerEvent?.(event);
-      res.statusCode = 204;
-      res.end();
-      return;
-    }
     if (get && pathname === "/__diffmap/media") {
       const resolved = path.resolve(
         specDir,
@@ -611,7 +571,7 @@ export async function startServer(input: StartServerInput) {
   if (dev) {
     const { createServer } = await import("vite");
     vite = await createServer({
-      configFile: path.join(packageRoot, "vite.config.ts"),
+      configFile: path.join(packageRoot, "vite.viewer.config.ts"),
       root: packageRoot,
       appType: "custom",
       server: { middlewareMode: true, ws: { server } },
@@ -724,36 +684,6 @@ export async function startServer(input: StartServerInput) {
     shutdown,
     closed: closedBarrier.closed,
   };
-}
-
-/** The event in a `{ "event": …, …properties }` body, or undefined unless it matches viewerEventSchema. */
-async function readViewerEvent(req: http.IncomingMessage) {
-  let body = "";
-  for await (const chunk of req) {
-    body += String(chunk);
-    if (body.length > 1_000) return undefined;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-  if (typeof value !== "object" || value === null) return undefined;
-  const { event, ...sent } = value as Record<string, unknown>;
-  if (typeof event !== "string" || !Object.hasOwn(viewerEventSchema, event))
-    return undefined;
-  const allowed: Record<string, readonly string[]> =
-    viewerEventSchema[event as keyof ViewerEventSchema];
-  const properties: Record<string, string> = {};
-  for (const [name, values] of Object.entries(allowed)) {
-    const sentValue = sent[name];
-    if (typeof sentValue !== "string" || !values.includes(sentValue))
-      return undefined;
-    properties[name] = sentValue;
-  }
-  // SAFETY: the event is a schema key, and each of its properties holds one of the schema's values.
-  return { event, ...properties } as ViewerEvent;
 }
 
 function isAllowedHost(host: string | undefined) {
@@ -1123,12 +1053,13 @@ async function handleDiffmapRequest(input: {
             : {}),
           ...(params.has("end") ? { end: Number(params.get("end")) } : {}),
         })
-      : await import("./definitions.js").then(
-          ({ findDefinition, readSourceReference }) =>
-            parsed.pathname === "/__diffmap/source"
-              ? readSourceReference(input.workspaceRoot, params)
-              : findDefinition(input.workspaceRoot, params),
-        );
+      : parsed.pathname === "/__diffmap/source"
+        ? await readSourceReference(input.workspaceRoot, params)
+        : await loadDefinitions().then((loaded) =>
+            loaded instanceof Error
+              ? loaded
+              : loaded.findDefinition(input.workspaceRoot, params),
+          );
     input.res.statusCode = definition instanceof Error ? 400 : 200;
     input.res.setHeader("content-type", "application/json; charset=utf-8");
     input.res.end(

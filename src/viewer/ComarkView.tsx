@@ -24,21 +24,21 @@ import type {
 import type { SourceAnnotation, SourceNavigation } from "../annotations.js";
 import { DocumentLink } from "./specNav.tsx";
 import { Fence } from "./Fence.tsx";
-import { HtmlPlaceholder } from "./HtmlPlaceholder.tsx";
 import { Gallery, Media, MediaCard } from "./Media.tsx";
 import { useThemedHtml } from "./htmlTheme.ts";
-import { useViewerMode } from "./viewerMode.ts";
+import { agentDecisions, decisionParts, nodeText } from "../decisions.js";
+import { Decision } from "./Decision.tsx";
+import { useText } from "./language.ts";
 
 const voidTags = new Set(["hr", "br"]);
 
 export function ComarkView(
   props: { document: ViewerDocument } & SourceNavigation,
 ) {
-  const trustedHtml = useViewerMode() === "local";
   return (
     <>
       {props.document.nodes.map((node, index) =>
-        renderNode(node, index, props, trustedHtml),
+        renderNode(node, index, props),
       )}
     </>
   );
@@ -74,13 +74,9 @@ function renderNode(
   node: ViewerNode,
   key: number,
   navigation: SourceNavigation,
-  trustedHtml: boolean,
 ): ReactNode {
   if (node.type === "text") return node.value;
   if (node.type === "html") {
-    if (!trustedHtml) {
-      return <HtmlPlaceholder key={key} inline={node.block !== true} />;
-    }
     return <RawHtml key={key} source={node.source} block={node.block} />;
   }
   if (node.type === "view") {
@@ -91,34 +87,25 @@ function renderNode(
       <InlineReference key={key} annotation={node.annotation} {...navigation} />
     );
   }
-  return renderElement(node, key, navigation, trustedHtml);
+  return renderElement(node, key, navigation);
 }
 
 function renderElement(
   node: ViewerElement,
   key: number,
   navigation: SourceNavigation,
-  trustedHtml: boolean,
 ): ReactNode {
   const children = node.children.map((child, index) =>
-    renderNode(child, index, navigation, trustedHtml),
+    renderNode(child, index, navigation),
   );
   if (node.html !== undefined) {
-    if (!trustedHtml)
-      return (
-        <span key={key}>
-          {" "}
-          <HtmlPlaceholder inline /> {children}
-        </span>
-      );
     return (
       <InlineHtml key={key} node={node}>
         {children}
       </InlineHtml>
     );
   }
-  if (node.tag === "table")
-    return renderTable(node, key, navigation, trustedHtml);
+  if (node.tag === "table") return renderTable(node, key, navigation);
   if (node.tag === "alert") {
     return (
       <blockquote key={key} data-alert={node.attrs.alertType}>
@@ -128,9 +115,24 @@ function renderElement(
   }
   if (node.tag === "details") {
     return (
-      <Details key={key} summary={node.attrs.summary ?? "Details"}>
+      <Details key={key} summary={node.attrs.summary}>
         {children}
       </Details>
+    );
+  }
+  if (node.tag === "decision") {
+    const parts = decisionParts(node);
+    return (
+      <Decision
+        key={key}
+        decision={agentDecisions([node])[0]}
+        body={parts.body.map((child, index) =>
+          renderNode(child, index, navigation),
+        )}
+        quote={parts.quote.map((child, index) =>
+          renderNode(child, index, navigation),
+        )}
+      />
     );
   }
   if (node.tag === "badge") return <Badge key={key}>{children}</Badge>;
@@ -225,7 +227,6 @@ function renderTable(
   node: ViewerElement,
   key: number,
   navigation: SourceNavigation,
-  trustedHtml: boolean,
 ) {
   const headers = tableElements(node, "thead")
     .flatMap((head) => tableElements(head, "tr"))
@@ -244,7 +245,7 @@ function renderTable(
             align={tableAlign(header)}
           >
             {header.children.map((child, i) =>
-              renderNode(child, i, navigation, trustedHtml),
+              renderNode(child, i, navigation),
             )}
           </TableHead>
         ))}
@@ -255,7 +256,7 @@ function renderTable(
             {tableElements(row, "td").map((cell, i) => (
               <TableCell key={i} align={tableAlign(cell)}>
                 {cell.children.map((child, j) =>
-                  renderNode(child, j, navigation, trustedHtml),
+                  renderNode(child, j, navigation),
                 )}
               </TableCell>
             ))}
@@ -285,12 +286,15 @@ function InlineReference(
 }
 
 /** MDC `::details{summary="…"}`: content folded under a summary row. */
-function Details(props: { summary: string; children: ReactNode }) {
+function Details(props: { summary?: string; children: ReactNode }) {
+  const t = useText();
   const className = useStyles(detailsClass);
   const summaryClassName = useStyles(detailsSummaryClass);
   return (
     <details className={className}>
-      <summary className={summaryClassName}>{props.summary}</summary>
+      <summary className={summaryClassName}>
+        {props.summary ?? t("details")}
+      </summary>
       <div className="diffmap-details-content">{props.children}</div>
     </details>
   );
@@ -317,13 +321,6 @@ function TaskListItem(props: { node: ViewerElement; children: ReactNode }) {
       <div className="diffmap-task-content">{props.children}</div>
     </li>
   );
-}
-
-function nodeText(node: ViewerNode): string {
-  if (node.type === "text") return node.value;
-  if (node.type === "reference") return node.annotation.text;
-  if (node.type !== "element") return "";
-  return node.children.map(nodeText).join("");
 }
 
 function domAttrs(node: ViewerElement) {

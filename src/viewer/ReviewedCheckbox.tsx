@@ -1,5 +1,6 @@
 import { checkboxStyles, Tooltip } from "maui";
 import { useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 import { Checkbox } from "react-aria-components";
 
 /** Maui Checkbox's checkmark. */
@@ -13,6 +14,7 @@ export function ReviewedCheckbox(props: {
   isDisabled?: boolean;
   placement?: "top" | "bottom";
 }) {
+  const t = useText();
   // Maui's Checkbox takes no aria-label or ref, which a bare box under a Tooltip needs.
   const root = useStyles(checkboxStyles.root);
   const box = useStyles(checkboxStyles.box);
@@ -20,12 +22,12 @@ export function ReviewedCheckbox(props: {
   return (
     <Tooltip
       placement={props.placement ?? "bottom"}
-      content={props.isSelected ? "Mark as not reviewed" : "Mark as reviewed"}
+      content={t(props.isSelected ? "markNotReviewed" : "markReviewed")}
     >
       <Checkbox
         className={root}
         data-reviewed
-        aria-label="Reviewed"
+        aria-label={t("reviewed")}
         isSelected={props.isSelected}
         isDisabled={props.isDisabled}
         onChange={props.onChange}

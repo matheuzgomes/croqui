@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   isClassDeclaration,
@@ -26,6 +25,7 @@ import {
 } from "typescript/unstable/sync";
 import * as errore from "errore";
 import { DiffmapDefinitionError } from "./errors.js";
+import { readSource } from "./sourceReference.js";
 
 export type SourceDefinition = {
   path: string;
@@ -100,76 +100,42 @@ export function findDefinition(workspaceRoot: string, params: URLSearchParams) {
   });
 }
 
-export function readSourceReference(
-  workspaceRoot: string,
-  params: URLSearchParams,
-) {
-  const requestedPath = params.get("path");
-  if (requestedPath === null || requestedPath.length === 0)
-    return new DiffmapDefinitionError({ reason: "Missing file path." });
-  const fileName = path.resolve(workspaceRoot, requestedPath);
-  if (!fileName.startsWith(workspaceRoot + path.sep))
-    return new DiffmapDefinitionError({
-      reason: "Path escapes the workspace.",
-    });
-  const contents = readSource(fileName, `Could not read ${requestedPath}.`);
-  if (contents instanceof Error) return contents;
-  const symbol = params.get("symbol");
-  if (symbol !== null) {
-    if (!/\.[cm]?[jt]sx?$/i.test(fileName))
+export function readSymbolReference({
+  workspaceRoot,
+  fileName,
+  requestedPath,
+  contents,
+  symbol,
+}: {
+  workspaceRoot: string;
+  fileName: string;
+  requestedPath: string;
+  contents: string;
+  symbol: string;
+}): SourceDefinition | DiffmapDefinitionError {
+  return withProject(workspaceRoot, fileName, (project, sourceFile) => {
+    const matches = sourceDeclarations(project, sourceFile, symbol);
+    if (matches.length === 0)
       return new DiffmapDefinitionError({
-        reason: "Symbol references support TypeScript and JavaScript.",
+        reason: `Symbol "${symbol}" was not found in ${requestedPath}.`,
       });
-    return withProject(workspaceRoot, fileName, (project, sourceFile) => {
-      const matches = sourceDeclarations(project, sourceFile, symbol);
-      if (matches.length === 0)
-        return new DiffmapDefinitionError({
-          reason: `Symbol "${symbol}" was not found in ${requestedPath}.`,
-        });
-      if (matches.length > 1)
-        return new DiffmapDefinitionError({
-          reason: `Symbol "${symbol}" is ambiguous. Use a qualified name: ${matches.map((match) => match.name).join(", ")}.`,
-        });
-      const match = matches[0]!;
-      const start = Math.min(
-        ...match.nodes.map((node) => node.getStart(sourceFile)),
-      );
-      const end = Math.max(...match.nodes.map((node) => node.getEnd()));
-      return {
-        path: path.relative(workspaceRoot, fileName),
-        contents,
-        start: sourceFile.getLineAndCharacterOfPosition(start).line + 1,
-        end:
-          sourceFile.getLineAndCharacterOfPosition(Math.max(start, end - 1))
-            .line + 1,
-      } satisfies SourceDefinition;
-    });
-  }
-  const lineCount = contents.split("\n").length;
-  const start = params.has("start") ? Number(params.get("start")) : 1;
-  const end = params.has("end") ? Number(params.get("end")) : lineCount;
-  if (
-    !Number.isSafeInteger(start) ||
-    !Number.isSafeInteger(end) ||
-    start < 1 ||
-    end < start ||
-    end > lineCount
-  )
-    return new DiffmapDefinitionError({
-      reason: `Invalid line range for ${requestedPath}.`,
-    });
-  return {
-    path: path.relative(workspaceRoot, fileName),
-    contents,
-    start,
-    end,
-  } satisfies SourceDefinition;
-}
-
-function readSource(fileName: string, reason: string) {
-  return errore.try({
-    try: () => readFileSync(fileName, "utf8"),
-    catch: (cause) => new DiffmapDefinitionError({ reason, cause }),
+    if (matches.length > 1)
+      return new DiffmapDefinitionError({
+        reason: `Symbol "${symbol}" is ambiguous. Use a qualified name: ${matches.map((match) => match.name).join(", ")}.`,
+      });
+    const match = matches[0]!;
+    const start = Math.min(
+      ...match.nodes.map((node) => node.getStart(sourceFile)),
+    );
+    const end = Math.max(...match.nodes.map((node) => node.getEnd()));
+    return {
+      path: path.relative(workspaceRoot, fileName),
+      contents,
+      start: sourceFile.getLineAndCharacterOfPosition(start).line + 1,
+      end:
+        sourceFile.getLineAndCharacterOfPosition(Math.max(start, end - 1))
+          .line + 1,
+    } satisfies SourceDefinition;
   });
 }
 

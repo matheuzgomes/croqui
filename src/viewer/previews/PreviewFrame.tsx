@@ -14,7 +14,7 @@ import type {
   PreviewStoryInfo,
   PreviewViewerMessage,
 } from "../../preview/protocol.js";
-import { usePreviewsSource } from "./config.ts";
+import { useText } from "../language.ts";
 
 export type FrameRequest = {
   path: string[];
@@ -61,6 +61,7 @@ export function PreviewFrame(props: FrameProps) {
 }
 
 function ConnectedFrame(props: FrameProps & { onRetry: () => void }) {
+  const t = useText();
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(props.lazy !== true);
@@ -81,7 +82,6 @@ function ConnectedFrame(props: FrameProps & { onRetry: () => void }) {
     callbacks.current = props;
   });
   const origin = new URL(props.page, window.location.href).origin;
-  const deployed = usePreviewsSource().deployment !== undefined;
 
   useEffect(() => {
     if (visible) return;
@@ -250,27 +250,13 @@ function ConnectedFrame(props: FrameProps & { onRetry: () => void }) {
       {status === "unreachable" && (
         <div className={overlay} role="alert">
           <PlugOff size="md" />
-          {deployed ? (
-            <span>
-              The pull request's preview deployment isn't answering at{" "}
-              {props.page}.
-            </span>
-          ) : (
-            <span>Can't reach the app's preview page at {props.page}.</span>
-          )}
+          <span>{t("previewUnreachable", { page: props.page })}</span>
           {props.mode === "live" && (
             <>
-              {deployed ? (
-                <span>
-                  It may still be building: retry in a minute, or <RunLocally />
-                  .
-                </span>
-              ) : (
-                <span>Start the app's dev server, then retry.</span>
-              )}
+              <span>{t("previewStartServer")}</span>
               <Button size="sm" onClick={props.onRetry}>
                 <Refresh size="xs" />
-                Retry
+                {t("retry")}
               </Button>
             </>
           )}
@@ -282,19 +268,6 @@ function ConnectedFrame(props: FrameProps & { onRetry: () => void }) {
         </div>
       )}
     </div>
-  );
-}
-
-/** The guide's section on serving a spec, for when a block can't show live UI here. */
-export function RunLocally() {
-  const className = useStyles(styles.inlineLink);
-  return (
-    <a
-      className={className}
-      href="https://github.com/tanishqkancharla/productdoc/blob/main/guide.md#serve-and-share"
-    >
-      run this spec with product-doc serve
-    </a>
   );
 }
 
@@ -326,13 +299,6 @@ const styles = {
     backgroundColor: "white",
   }),
   inert: style({ pointerEvents: "none" }),
-  // Maui's Link sets its own text size; this one sits inside a notice's smaller text.
-  inlineLink: style({
-    font: "inherit",
-    color: colors.gray[12],
-    textDecorationLine: "underline",
-    textUnderlineOffset: "2px",
-  }),
   overlay: style(
     text({ size: "xs", color: "lowContrast" }),
     spacing.padding({ all: 6 }),

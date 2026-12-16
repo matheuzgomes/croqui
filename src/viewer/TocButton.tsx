@@ -6,17 +6,19 @@ import {
   spacing,
 } from "maui";
 import { style, useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 
 const iconSize = iconSizeValues.sm;
 
 /** Opens the table of contents on narrow screens, where the gutter rail is hidden. */
 export function TocButton(props: { expanded: boolean; onClick: () => void }) {
+  const t = useText();
   const className = useStyles(styles.button);
   return (
     <Button
       className={className}
       variant="quiet"
-      aria-label="Table of contents"
+      aria-label={t("tableOfContents")}
       aria-haspopup="dialog"
       aria-expanded={props.expanded}
       onClick={props.onClick}

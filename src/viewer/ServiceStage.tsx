@@ -47,6 +47,7 @@ import {
   mergeRows,
   StateBlock,
 } from "./ServiceStateBlock.tsx";
+import { useText } from "./language.ts";
 
 export const TRAVEL_MS = 750;
 const NOTE_WIDTH = 200;
@@ -94,6 +95,7 @@ export type StageProps = {
  * the diagram plays.
  */
 export function ServiceStage(props: StageProps) {
+  const t = useText();
   const diagram = props.diagram;
   const flat = useMemo(() => flattenServices(diagram.services), [diagram]);
   const links = useMemo(() => serviceLinks(diagram), [diagram]);
@@ -363,11 +365,9 @@ export function ServiceStage(props: StageProps) {
       tabIndex={placed?.overflow ? 0 : undefined}
       data-diagram-scroll={placed?.overflow || undefined}
       role="region"
-      aria-label="Service diagram"
+      aria-label={t("serviceDiagram")}
       aria-description={
-        placed?.overflow
-          ? "Scroll horizontally to see all services. Focus this diagram to scroll with arrow keys."
-          : undefined
+        placed?.overflow ? t("serviceScrollDescription") : undefined
       }
     >
       {placed?.overflow && (
@@ -376,7 +376,7 @@ export function ServiceStage(props: StageProps) {
           color="lowContrast"
           style={{ position: "sticky", left: 0 }}
         >
-          Scroll horizontally to see all services.
+          {t("serviceScrollHint")}
         </Text>
       )}
       <div ref={measure} className={measureLayer} aria-hidden="true" inert>
@@ -613,6 +613,7 @@ function EventMarks(
     phase: StageProps["phase"];
   } & SourceNavigation,
 ) {
+  const t = useText();
   const packet = useStyles(styles.packet);
   const labelAnchor = useStyles(styles.labelAnchor);
   const pill = useStyles(styles.pill);
@@ -669,7 +670,7 @@ function EventMarks(
                 data-change={props.event.sign}
                 aria-pressed={props.selectedAnnotation === annotation}
                 aria-controls="source-diff-panel"
-                aria-label={`Open source: ${annotation.text}`}
+                aria-label={t("openSource", { name: annotation.text })}
                 onClick={() => props.onSelectAnnotation(annotation)}
               >
                 {label}
@@ -692,6 +693,7 @@ function ServiceCard(
     changed: Set<string>;
   } & SourceNavigation,
 ) {
+  const t = useText();
   const service = props.service;
   const header = useStyles(styles.header);
   const headerButton = useStyles(styles.header, styles.headerButton);
@@ -743,7 +745,7 @@ function ServiceCard(
             className={headerButton}
             aria-pressed={props.selectedAnnotation === annotation}
             aria-controls="source-diff-panel"
-            aria-label={`Open source: ${service.name}`}
+            aria-label={t("openSource", { name: service.name })}
             data-service-header={service.name}
             onClick={() => props.onSelectAnnotation(annotation)}
           >

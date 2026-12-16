@@ -9,6 +9,7 @@ import {
 import { buttonStyles, colors, Message, shadow, shadowVars } from "maui";
 import { style, useStyles } from "purse-styles";
 import { CommentCard } from "./CommentCard.tsx";
+import { useText } from "./language.ts";
 import {
   useComments,
   type ReviewComment,
@@ -51,6 +52,7 @@ type TextComment = ReviewComment & { anchor: TextAnchor };
 export function PageComments(props: {
   contentRef: RefObject<HTMLElement | null>;
 }) {
+  const t = useText();
   const store = useComments();
   const layerRef = useRef<HTMLDivElement>(null);
   const ranges = useRef(new Map<string, Range>());
@@ -303,7 +305,7 @@ export function PageComments(props: {
   }
 
   return (
-    <div ref={layerRef} className={layer} aria-label="Comments">
+    <div ref={layerRef} className={layer} aria-label={t("comments")}>
       {placed.map((position) => {
         const comment = entries.find(
           (entry) => entry.id === position.id,
@@ -353,7 +355,7 @@ export function PageComments(props: {
             onClick={startComment}
           >
             <Message size="sm" />
-            <span className={addLabel}>Comment</span>
+            <span className={addLabel}>{t("comment")}</span>
           </button>
         )}
     </div>

@@ -30,17 +30,9 @@ import {
   type SourceAnnotation,
   type SourceReference,
 } from "../annotations.js";
-import {
-  orderForReview,
-  shortRev,
-  type Changes,
-  type Rev,
-} from "../changes.js";
+import { orderForReview, type Changes, type Rev } from "../changes.js";
 import { changedFileItem } from "../diffItem.js";
 import type { SourceDefinition } from "../definitions.js";
-import { useGistPin } from "../gist/pin.ts";
-import { useGitHubPin } from "../github/pin.ts";
-import { useHostFiles } from "../host/files.ts";
 import { ChangesSummary, FilePath, renderDiffStat } from "./ChangesCard.tsx";
 import { useChanges } from "./changesSource.ts";
 import { RangePicker } from "./RangePicker.tsx";
@@ -59,9 +51,7 @@ import {
 } from "./pierre.js";
 import { useReviewedFiles } from "./reviewed.ts";
 import { ReviewedCheckbox } from "./ReviewedCheckbox.tsx";
-import { sourcePanelPin } from "./sourceHeader.ts";
-import { trackViewerEvent } from "./telemetry.ts";
-import { useViewerMode } from "./viewerMode.ts";
+import { revText, useText, type MessageKey } from "./language.ts";
 
 export type SourceSelection = {
   annotation: SourceAnnotation;
@@ -96,8 +86,8 @@ export function SourceDiffPanel(props: {
   onSelect: (selection: SourceSelection) => void;
   onClose: () => void;
 }) {
+  const t = useText();
   const { resolvedTheme } = useTheme();
-  const mode = useViewerMode();
   const viewer = useRef<CodeViewHandle<string, undefined>>(null);
   const [navigation, setNavigation] = useState<DefinitionNavigation>({
     selection: props.selection,
@@ -112,7 +102,6 @@ export function SourceDiffPanel(props: {
     });
   }
   const request = useRef(0);
-  const hostFiles = useHostFiles();
   const nextChanges = useChanges(props.rev);
   const nextReference = props.selection?.reference;
   const needsSource =
@@ -123,17 +112,14 @@ export function SourceDiffPanel(props: {
         !nextChanges.files.some((file) => file.path === nextReference.path)));
   const nextSource = useSourceReference(
     needsSource ? nextReference : undefined,
-    nextChanges instanceof Error ? undefined : nextChanges?.sources,
   );
   const loading =
     nextChanges === undefined
-      ? "Loading changes…"
-      : needsSource &&
-          nextSource === undefined &&
-          (mode === "local" || mode === "github" || hostFiles !== undefined)
-        ? "Opening source…"
+      ? t("loadingChanges")
+      : needsSource && nextSource === undefined
+        ? t("openingSource")
         : navigation.request === "finding"
-          ? "Finding definition…"
+          ? t("findingDefinition")
           : undefined;
   const next: PanelPage = {
     rev: props.rev,
@@ -163,15 +149,12 @@ export function SourceDiffPanel(props: {
   const titleRow = useStyles(styles.titleRow);
   const closeClass = useStyles(styles.close);
   const titleClass = useStyles(styles.title);
-  const pinClass = useStyles(styles.pin);
   const links = useStyles(styles.links);
   const code = useStyles(styles.code);
   const summary = useStyles(styles.summary);
   const codeWrap = useStyles(styles.codeWrap);
   const collapseIcon = useStyles(styles.collapseIcon);
   const fileHeaderClass = useStyles(styles.fileHeader);
-  const github = useGitHubPin();
-  const gist = useGistPin();
   const bodyClass = useStyles(styles.body);
   const loadingClass = useStyles(styles.loading);
   const reference = selection?.reference;
@@ -204,7 +187,7 @@ export function SourceDiffPanel(props: {
     problem !== undefined
       ? { tone: "warning", message: problem.message }
       : changes !== undefined && items.length === 0 && file === undefined
-        ? { tone: "neutral", message: "No changes." }
+        ? { tone: "neutral", message: t("noChanges") }
         : undefined;
   const selectedLines = useMemo<CodeViewLineSelection | null>(() => {
     if (file !== undefined)
@@ -306,7 +289,6 @@ export function SourceDiffPanel(props: {
     const changed = changedFiles.get(path);
     if (changed === undefined) return;
     setReviewed(changed, value);
-    if (value) trackViewerEvent({ event: "file_reviewed" });
     const byDefault = value && path !== focusedPath;
     const toggled = new Set(collapse.toggled);
     if (byDefault === value) toggled.delete(path);
@@ -337,19 +319,6 @@ export function SourceDiffPanel(props: {
     if (path !== null && path !== undefined) toggleCollapsed(path);
   };
 
-  const pin =
-    file === undefined
-      ? { kind: "none" as const }
-      : sourcePanelPin({
-          path: file.path,
-          github:
-            github !== undefined &&
-            reference?.rev !== undefined &&
-            definition === undefined
-              ? { ...github, sha: reference.rev.split("..").at(-1)! }
-              : github,
-          gist,
-        });
   // Diffs keep Pierre's sticky per-file headers; a single file shows its path in the panel title.
   const showTitle = file !== undefined;
   const options = pierreDiffOptions({
@@ -406,7 +375,6 @@ export function SourceDiffPanel(props: {
     event,
     context,
   ) => {
-    if (mode !== "local") return;
     if (!event.metaKey && !event.ctrlKey) return;
     event.preventDefault();
     const item = context.item;
@@ -501,7 +469,7 @@ export function SourceDiffPanel(props: {
         end,
         lineOffset: 0,
         lines: item.file.contents.split(/\r?\n/).slice(start - 1, end),
-        context: "current file",
+        context: t("contextCurrentFile"),
       });
       return;
     }
@@ -514,14 +482,14 @@ export function SourceDiffPanel(props: {
       lines: lineNumbers(start, end).flatMap(
         (line) => diffLineText(item.fileDiff, side, line) ?? [],
       ),
-      context: `Diff panel: ${shortRev(page.rev)}`,
+      context: t("contextDiffPanel", { rev: revText(page.rev) }),
     });
   };
 
   return (
     <aside
       id="source-diff-panel"
-      aria-label="Source changes"
+      aria-label={t("sourceChanges")}
       aria-busy={loading !== undefined}
       className={panel}
     >
@@ -534,7 +502,7 @@ export function SourceDiffPanel(props: {
           className={closeClass}
           variant="quiet"
           size="sm"
-          aria-label="Collapse diff"
+          aria-label={t("collapseDiff")}
           onPress={props.onClose}
         >
           <ChevronDown size="sm" />
@@ -587,30 +555,10 @@ export function SourceDiffPanel(props: {
                   });
                 }}
               >
-                {history.length === 1 ? "Back to reference" : "Back"}
+                {history.length === 1 ? t("backToReference") : t("back")}
               </Button>
             )}
           </div>
-        )}
-        {pin.kind === "github" && (
-          <a
-            className={pinClass}
-            href={pin.href}
-            data-diffmap-pin="github"
-            title={pin.label}
-          >
-            {pin.label}
-          </a>
-        )}
-        {pin.kind === "gist" && (
-          <a
-            className={pinClass}
-            href={pin.href}
-            data-diffmap-pin="gist"
-            title={pin.label}
-          >
-            {pin.label}
-          </a>
         )}
         {status !== undefined && (
           <Banner tone={status.tone} role="status">
@@ -619,7 +567,7 @@ export function SourceDiffPanel(props: {
         )}
         {selection !== undefined &&
           selection.annotation.references.length > 1 && (
-            <div className={links} aria-label="Linked changes">
+            <div className={links} aria-label={t("linkedChanges")}>
               {selection.annotation.references.map((option, index) => (
                 <Button
                   key={index}
@@ -704,7 +652,7 @@ export function SourceDiffPanel(props: {
                   <span className="meta">
                     {label !== undefined && (
                       <Badge className="status" data-status={label}>
-                        {label}
+                        {t(label)}
                       </Badge>
                     )}
                     {item.type === "diff" && renderDiffStat(item.fileDiff)}
@@ -738,11 +686,11 @@ const CARD_GAP = 12;
 const FILE_HEADER_HEIGHT = 36;
 
 /** Badges a file that was not simply modified; Pierre's default header showed these as icons. */
-const fileStatus: Partial<Record<FileDiffMetadata["type"], string>> = {
-  new: "new",
-  deleted: "deleted",
-  "rename-pure": "renamed",
-  "rename-changed": "renamed",
+const fileStatus: Partial<Record<FileDiffMetadata["type"], MessageKey>> = {
+  new: "fileNew",
+  deleted: "fileDeleted",
+  "rename-pure": "fileRenamed",
+  "rename-changed": "fileRenamed",
 };
 
 /** Pierre paints its own white; the panel's background shows through instead. */
@@ -814,16 +762,6 @@ const styles = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   }),
-  pin: style(text({ size: "sm", color: "lowContrast" }), {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    textDecoration: "none",
-    "&:is(a):hover": {
-      textDecoration: "underline",
-    },
-  }),
   links: style(flex({ direction: "row" }), { gap: "6px", flexWrap: "wrap" }),
   codeWrap: style({
     display: "flex",
@@ -894,11 +832,11 @@ const styles = {
         minWidth: 0,
       },
       "& [data-reviewed]": { cursor: "default" },
-      "& .status[data-status='new']": {
+      "& .status[data-status='fileNew']": {
         backgroundColor: colors.greenAlpha[3],
         color: colors.green[11],
       },
-      "& .status[data-status='deleted']": {
+      "& .status[data-status='fileDeleted']": {
         backgroundColor: colors.redAlpha[3],
         color: colors.red[11],
       },

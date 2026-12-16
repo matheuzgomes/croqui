@@ -17,13 +17,6 @@
     "target": "ES2022",
     "types": ["node", "vite/client"]
   },
-  "include": [
-    "src",
-    "vite.config.ts",
-    "vite.gist.config.ts",
-    "vite.viewer.config.ts",
-    "vite.previews.config.ts",
-    "alchemy.run.ts"
-  ],
+  "include": ["src", "vite.viewer.config.ts"],
   "exclude": ["node_modules"]
 }

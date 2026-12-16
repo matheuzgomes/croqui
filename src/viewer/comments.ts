@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { trackViewerEvent } from "./telemetry.ts";
+import type { Decision } from "../decisions.js";
+import { translate } from "./language.ts";
 
 /** Text the reader highlighted on the page, found again by its quote and surroundings. */
 export type TextAnchor = {
@@ -34,7 +35,10 @@ export type LinesAnchor = {
   context: string;
 };
 
-export type CommentAnchor = TextAnchor | LinesAnchor;
+/** The agent's decision whose alternative the reader prefers. */
+export type DecisionAnchor = { kind: "decision" } & Decision;
+
+export type CommentAnchor = TextAnchor | LinesAnchor | DecisionAnchor;
 
 export type ReviewComment = {
   id: string;
@@ -49,6 +53,7 @@ export type CommentStore = {
   /** The comment the reader last clicked, drawn in front of the others. */
   activeId: string | undefined;
   startDraft: (anchor: CommentAnchor) => void;
+  add: (anchor: CommentAnchor, body: string) => void;
   cancelDraft: () => void;
   saveDraft: (body: string) => void;
   update: (id: string, body: string) => void;
@@ -72,8 +77,13 @@ export function commentsKey(pathname: string) {
 }
 
 /** Comments for one page, saved in localStorage under `key`. */
-export function useCommentStore(key: string): CommentStore {
-  const [comments, setComments] = useState(() => loadComments(key));
+export function useCommentStore(
+  key: string,
+  decisions: Decision[],
+): CommentStore {
+  const [comments, setComments] = useState(() =>
+    currentComments(loadComments(key), decisions),
+  );
   const [draft, setDraft] = useState<CommentAnchor>();
   const [activeId, setActiveId] = useState<string>();
   useEffect(() => {
@@ -94,13 +104,17 @@ export function useCommentStore(key: string): CommentStore {
         setActiveId(undefined);
       },
       cancelDraft: () => setDraft(undefined),
+      add: (anchor, body) =>
+        setComments((current) => [
+          ...current,
+          { id: crypto.randomUUID(), body, anchor },
+        ]),
       saveDraft: (body) => {
         if (draft === undefined) return;
         const id = crypto.randomUUID();
         setComments((current) => [...current, { id, body, anchor: draft }]);
         setDraft(undefined);
         setActiveId(id);
-        trackViewerEvent({ event: "comment_added", target: draft.kind });
       },
       update: (id, body) =>
         setComments((current) =>
@@ -140,8 +154,11 @@ export function formatComments(input: {
 }): string {
   const heading =
     input.source === undefined
-      ? `Review comments on "${input.title}":`
-      : `Review comments on "${input.title}" (${input.source}):`;
+      ? translate("replyHeading", { title: input.title })
+      : translate("replyHeadingWithSource", {
+          title: input.title,
+          source: input.source,
+        });
   const groups = input.pages ?? [
     { title: undefined, comments: input.comments },
   ];
@@ -161,12 +178,15 @@ export function formatComments(input: {
 function formatComment(comment: ReviewComment, number: number) {
   const marker = `${String(number)}. `;
   const indent = " ".repeat(marker.length);
-  const block = [
-    anchorLocation(comment.anchor),
-    ...anchorQuote(comment.anchor),
-    "",
-    ...comment.body.trim().split("\n"),
-  ];
+  const block =
+    comment.anchor.kind === "decision"
+      ? decisionLines(comment.anchor, comment.body)
+      : [
+          anchorLocation(comment.anchor),
+          ...anchorQuote(comment.anchor),
+          "",
+          ...comment.body.trim().split("\n"),
+        ];
   return block
     .map((line, i) => {
       if (i === 0) return marker + line;
@@ -175,21 +195,48 @@ function formatComment(comment: ReviewComment, number: number) {
     .join("\n");
 }
 
-function anchorLocation(anchor: CommentAnchor) {
+function decisionLines(anchor: DecisionAnchor, body: string): string[] {
+  const lines = [
+    translate("replyDecision", { id: anchor.id }),
+    translate("replyChoice", { choice: anchor.choice }),
+    translate("replyAlternative", { alternative: anchor.alternative }),
+  ];
+  if (body.trim() === "") return lines;
+  return [...lines, "", ...body.trim().split("\n")];
+}
+
+export function currentComments(
+  comments: ReviewComment[],
+  decisions: Decision[],
+): ReviewComment[] {
+  return comments.filter((comment: ReviewComment): boolean => {
+    const anchor = comment.anchor;
+    if (anchor.kind !== "decision") return true;
+    return decisions.some(
+      (decision: Decision): boolean =>
+        decision.id === anchor.id &&
+        decision.choice === anchor.choice &&
+        decision.alternative === anchor.alternative,
+    );
+  });
+}
+
+function anchorLocation(anchor: TextAnchor | LinesAnchor) {
   if (anchor.kind === "text") {
     return anchor.section === undefined
-      ? "In the document:"
-      : `In "${anchor.section}":`;
+      ? translate("replyInDocument")
+      : translate("replyInSection", { section: anchor.section });
   }
   const start = anchor.start + anchor.lineOffset;
   const end = anchor.end + anchor.lineOffset;
   const lines =
     start === end ? String(start) : `${String(start)}-${String(end)}`;
-  const side = anchor.side === "deletions" ? ", removed lines" : "";
+  const side =
+    anchor.side === "deletions" ? translate("replyRemovedLines") : "";
   return `${anchor.path}:${lines} (${anchor.context}${side}):`;
 }
 
-function anchorQuote(anchor: CommentAnchor) {
+function anchorQuote(anchor: TextAnchor | LinesAnchor) {
   if (anchor.kind === "text") {
     return anchor.display
       .trim()

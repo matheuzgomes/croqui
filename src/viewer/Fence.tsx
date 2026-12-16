@@ -6,16 +6,13 @@ import { CodeBlock } from "./CodeBlock.tsx";
 import { CodeDiff } from "./CodeDiff.tsx";
 import { FileExcerpt } from "./FileExcerpt.tsx";
 import { HtmlBlock } from "./HtmlBlock.tsx";
-import { HtmlPlaceholder } from "./HtmlPlaceholder.tsx";
 import { MermaidBlock } from "./MermaidBlock.tsx";
 import { FlowBlock } from "./previews/FlowBlock.tsx";
 import { PreviewBlock } from "./previews/PreviewBlock.tsx";
 import { ServiceDiagramBlock } from "./ServiceDiagramBlock.tsx";
-import { useViewerMode } from "./viewerMode.ts";
 
 export function Fence(props: { fence: FenceModel } & SourceNavigation) {
   const fence = props.fence;
-  const trustedHtml = useViewerMode() === "local";
   if (fence.kind === "mermaid")
     return (
       <MermaidBlock
@@ -36,10 +33,7 @@ export function Fence(props: { fence: FenceModel } & SourceNavigation) {
         onSelectAnnotation={props.onSelectAnnotation}
       />
     );
-  if (fence.kind === "html") {
-    if (!trustedHtml) return <HtmlPlaceholder />;
-    return <HtmlBlock source={fence.source} />;
-  }
+  if (fence.kind === "html") return <HtmlBlock source={fence.source} />;
   if (fence.kind === "changes")
     return (
       <ChangesCard

@@ -10,7 +10,6 @@ export const THEME_SLOTS = {
   muted: "var(--diffmap-mermaid-muted)",
   surface: "var(--diffmap-mermaid-surface)",
   border: "var(--diffmap-mermaid-border)",
-  // Spaces make its URL-encoded form, in the font import, differ from the plain one.
   font: "diffmap mermaid font",
 };
 
@@ -20,12 +19,11 @@ export type MermaidTheme = Record<keyof typeof THEME_SLOTS, string>;
 export function themeMermaidSvg(svg: string, theme: MermaidTheme) {
   // The theme sits in the root element and its first stylesheet; labels, which could quote a slot, come after.
   const end = svg.indexOf("</style>");
-  let head = svg.slice(0, end);
+  // The renderer imports its fonts from Google; the viewer asks no other host for anything.
+  let head = svg.slice(0, end).replace(/@import url\('[^']*'\);/g, "");
   for (const [key, slot] of Object.entries(THEME_SLOTS)) {
     const value = theme[key as keyof MermaidTheme];
-    head = head
-      .replaceAll(encodeURIComponent(slot), encodeURIComponent(value))
-      .replaceAll(slot, value);
+    head = head.replaceAll(slot, value);
   }
   return head + svg.slice(end);
 }

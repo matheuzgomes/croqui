@@ -2,8 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, colors, spacing, text } from "maui";
 import { style, useStyles } from "purse-styles";
 import { devAppOrigin } from "../../parseFence.js";
-import { useViewerMode } from "../viewerMode.ts";
-import { RunLocally } from "./PreviewFrame.tsx";
+import { useText } from "../language.ts";
 
 /** A fixed window, scrolled inside, since a page from an app or another site is often as tall as the screen. */
 const HEIGHT = 560;
@@ -13,22 +12,14 @@ const HEIGHT = 560;
  * its own address, so the frame loads its path here; another site loads as itself.
  */
 export function UrlFrame(props: { url: string; label: string }) {
-  const local = useViewerMode() === "local";
+  const t = useText();
   const [loaded, setLoaded] = useState(false);
   const box = useStyles(styles.box);
   const frame = useStyles(styles.frame);
   const overlay = useStyles(styles.overlay);
   const bar = useStyles(styles.bar);
   const link = useStyles(styles.link);
-  const notice = useStyles(styles.notice);
   const devApp = devAppOrigin(props.url) !== undefined;
-  if (devApp && !local)
-    return (
-      <div className={notice}>
-        This shows the author's running app at {props.url}. To see it live,{" "}
-        <RunLocally /> with the app running.
-      </div>
-    );
   const parsed = new URL(props.url);
   const src = devApp
     ? `${parsed.pathname}${parsed.search}${parsed.hash}`
@@ -58,7 +49,7 @@ export function UrlFrame(props: { url: string; label: string }) {
       </div>
       <div className={bar}>
         <a className={link} href={props.url} target="_blank" rel="noreferrer">
-          Open in a new tab
+          {t("openInNewTab")}
         </a>
       </div>
     </>
@@ -91,8 +82,4 @@ const styles = {
     textDecorationLine: "underline",
     textUnderlineOffset: "2px",
   }),
-  notice: style(
-    text({ size: "sm", color: "lowContrast" }),
-    spacing.padding({ all: 6 }),
-  ),
 };

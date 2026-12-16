@@ -16,6 +16,7 @@ import {
 } from "maui";
 import { style, useStyles } from "purse-styles";
 import { useComments, type ReviewComment } from "./comments.ts";
+import { useText } from "./language.ts";
 
 /** A saved comment, or the draft being written when `comment` is undefined. */
 export function CommentCard(props: {
@@ -23,6 +24,7 @@ export function CommentCard(props: {
   /** The highlighted text is no longer on the page. */
   detached?: boolean;
 }) {
+  const t = useText();
   const store = useComments();
   const [editing, setEditing] = useState(false);
   const card = useStyles(styles.card);
@@ -46,26 +48,26 @@ export function CommentCard(props: {
     >
       {props.detached === true && comment?.anchor.kind === "text" && (
         <Text size="xs" color="lowContrast">
-          Text not found: “{comment.anchor.display.trim()}”
+          {t("textNotFound", { quote: comment.anchor.display.trim() })}
         </Text>
       )}
       {/* The card sits under the last line, so a range names its first line too. */}
       {anchor?.kind === "lines" && anchor.start !== anchor.end && (
         <Text size="xs" color="lowContrast">
-          Lines {anchor.start}–{anchor.end}
+          {t("linesRange", { start: anchor.start, end: anchor.end })}
         </Text>
       )}
       {comment === undefined ? (
         <Composer
           initial=""
-          submitLabel="Comment"
+          submitLabel={t("comment")}
           onSubmit={store.saveDraft}
           onCancel={store.cancelDraft}
         />
       ) : editing ? (
         <Composer
           initial={comment.body}
-          submitLabel="Save"
+          submitLabel={t("save")}
           onSubmit={(next) => {
             store.update(comment.id, next);
             setEditing(false);
@@ -79,7 +81,7 @@ export function CommentCard(props: {
             <Button
               variant="quiet"
               size="sm"
-              aria-label="Edit comment"
+              aria-label={t("editComment")}
               onPress={() => setEditing(true)}
             >
               <Pencil size="sm" />
@@ -87,7 +89,7 @@ export function CommentCard(props: {
             <Button
               variant="quiet"
               size="sm"
-              aria-label="Delete comment"
+              aria-label={t("deleteComment")}
               onPress={() => store.remove(comment.id)}
             >
               <Trash size="sm" />
@@ -105,6 +107,7 @@ function Composer(props: {
   onSubmit: (body: string) => void;
   onCancel: () => void;
 }) {
+  const t = useText();
   const [value, setValue] = useState(props.initial);
   const textarea = useRef<HTMLTextAreaElement>(null);
   // Pierre mounts line comments before it attaches them, so autoFocus would miss.
@@ -132,8 +135,8 @@ function Composer(props: {
     <>
       <textarea
         className={input}
-        aria-label="Comment"
-        placeholder="Add a comment…"
+        aria-label={t("comment")}
+        placeholder={t("addComment")}
         ref={textarea}
         rows={3}
         value={value}
@@ -142,7 +145,7 @@ function Composer(props: {
       />
       <div className={buttons}>
         <Button variant="quiet" size="sm" onPress={props.onCancel}>
-          Cancel
+          {t("cancel")}
         </Button>
         <Button
           variant="primary"

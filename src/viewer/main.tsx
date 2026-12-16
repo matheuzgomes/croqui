@@ -12,10 +12,10 @@ import {
   PlugOff,
 } from "maui";
 import { style, useStyles } from "purse-styles";
-import type { FailureReason } from "../errors.js";
 import type { Spec, SpecPage } from "../spec.js";
 import type { ViewerDocument } from "../parseViewer.js";
 import { ViewerApp } from "./ViewerApp.tsx";
+import { useText } from "./language.ts";
 import {
   RetryButton,
   SpecErrorPage,
@@ -23,7 +23,6 @@ import {
   StatusPage,
 } from "./StatusPage.tsx";
 import { localMediaUrl, MediaResolverContext } from "./Media.tsx";
-import { enableViewerTelemetry, trackViewerEvent } from "./telemetry.ts";
 import { setServerConnection } from "./serverConnection.ts";
 import "./styles.css";
 
@@ -36,12 +35,10 @@ type PageLoad = {
   viewerDocument?: ViewerDocument;
   /** The page's file did not parse. */
   parseError?: string;
-  parseReason?: FailureReason;
   /** The URL names no page of the spec. */
   missingPage?: string;
   /** The spec itself could not be read. */
   specError?: string;
-  specReason?: FailureReason;
 };
 
 type SpecLoad = Spec | { error: string };
@@ -88,22 +85,6 @@ const initialLoad = Promise.all([
   loadJson("/__diffmap/spec") as Promise<SpecLoad>,
 ]);
 let shownFile: string | undefined;
-
-enableViewerTelemetry();
-trackViewerEvent({ event: "viewer_opened" });
-
-/** A page that stopped parsing after an edit shows the error instead. */
-function trackPageError(load: PageLoad) {
-  if (load.viewerDocument === undefined)
-    trackViewerEvent({
-      event: "viewer_error",
-      kind: "document",
-      reason:
-        load.parseReason ??
-        load.specReason ??
-        (load.missingPage === undefined ? "other" : "no_page"),
-    });
-}
 
 // `serve` names each page file that changes, or sends `pages` when the list of pages changed, or `previews` when the preview build rebuilt.
 const reloadToken =
@@ -175,6 +156,7 @@ function reloadWhenServerAnswers() {
 }
 
 function LocalApp() {
+  const t = useText();
   const [boot, setBoot] = useState<
     { page: PageLoad; spec: SpecLoad } | Error | undefined
   >();
@@ -184,7 +166,6 @@ function LocalApp() {
       ([page, spec]) => {
         settleUrl(page);
         shownFile = page.page?.file;
-        trackPageError(page);
         setBoot({ page, spec });
       },
       (cause: unknown) => {
@@ -200,13 +181,10 @@ function LocalApp() {
       <StatusPage
         tone="danger"
         icon={PlugOff}
-        title="Can't reach the diffmap server"
+        title={t("serverUnreachable")}
         actions={<RetryButton />}
       >
-        <P>
-          The server that opened this page isn't answering. Run diffmap serve
-          again and this page reloads on its own.
-        </P>
+        <P>{t("serverUnreachableBody")}</P>
       </StatusPage>
     );
   }
@@ -229,6 +207,7 @@ function BootLoading() {
 }
 
 function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
+  const t = useText();
   const [load, setLoad] = useState(props.initialPage);
   const [pageLoading, setPageLoading] = useState(false);
   const spec = props.spec;
@@ -242,7 +221,6 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
         commit?.(next);
         if (next.page?.file === shownFile && next.viewerDocument !== undefined)
           return;
-        trackPageError(next);
         shownFile = next.page?.file;
         setLoad(next);
       },
@@ -266,18 +244,15 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
       <StatusPage
         tone="neutral"
         icon={FileSearch}
-        title="Page not found"
+        title={t("pageNotFound")}
         actions={
           <StatusLink href="/" variant="primary">
-            Go to the cover page
+            {t("goToCover")}
           </StatusLink>
         }
         footer={spec !== undefined && <PageList pages={spec.pages} />}
       >
-        <P>
-          This spec has no page at /{load.missingPage}. It may have been renamed
-          or removed since this link was made.
-        </P>
+        <P>{t("pageNotFoundBody", { page: load.missingPage })}</P>
       </StatusPage>
     );
   }
@@ -286,26 +261,21 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
       <StatusPage
         tone="danger"
         icon={FileError}
-        title="Can't read this spec"
+        title={t("documentUnreadable")}
         detail={load.specError}
       >
-        <P>
-          diffmap couldn't read the spec it's serving. Fix the problem below;
-          this page reloads when the spec's files change.
-        </P>
+        <P>{t("documentUnreadableBody")}</P>
       </StatusPage>
     );
   }
   if (load.viewerDocument === undefined) {
     return (
       <SpecErrorPage
-        title="This page has an error"
-        file={load.page?.file ?? "This page"}
-        message={load.parseError ?? "Unknown parse error."}
+        title={t("pageError")}
+        file={load.page?.file ?? t("thisPage")}
+        message={load.parseError ?? t("unknownParseError")}
       >
-        <P>
-          Fix the problem below and save the file. This page reloads on its own.
-        </P>
+        <P>{t("pageErrorBody")}</P>
       </SpecErrorPage>
     );
   }
@@ -315,7 +285,6 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
         // Each page has its own comments, Reviewed files, and Diff panel.
         key={current?.file}
         document={load.viewerDocument}
-        mode="local"
         pageLoading={pageLoading}
         spec={
           spec === undefined || current === undefined
@@ -341,9 +310,10 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
 }
 
 function PageList(props: { pages: SpecPage[] }) {
+  const t = useText();
   return (
     <Flex column gap={3} pt={6}>
-      <Label>Pages in this spec</Label>
+      <Label>{t("pagesInDocument")}</Label>
       {props.pages.map((page) => (
         <Link key={page.file} href={pageHref(page)}>
           {page.title}

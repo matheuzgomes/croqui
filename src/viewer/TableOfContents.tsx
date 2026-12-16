@@ -22,6 +22,7 @@ import {
   text,
 } from "maui";
 import { style, useStyles } from "purse-styles";
+import { useText } from "./language.ts";
 import type { SpecPage } from "../spec.js";
 import type { ViewerHeading } from "../parseViewer.js";
 import {
@@ -110,6 +111,7 @@ export function TableOfContents(props: {
   onDrawerOpenChange: (open: boolean) => void;
   drawerFooter?: ReactNode;
 }) {
+  const t = useText();
   const spec = useSpec();
   const headings = tocEntries(props.headings, spec);
   const items = nestHeadings(headings);
@@ -155,7 +157,7 @@ export function TableOfContents(props: {
         ref={navRef}
         id="diffmap-toc"
         className={railClass}
-        aria-label="Table of contents"
+        aria-label={t("tableOfContents")}
         data-diffmap-kind="toc"
         data-docked={docked ? "true" : "false"}
       >
@@ -172,9 +174,9 @@ export function TableOfContents(props: {
       <Drawer
         isOpen={props.drawerOpen}
         onOpenChange={props.onDrawerOpenChange}
-        aria-label="Table of contents"
+        aria-label={t("tableOfContents")}
       >
-        <nav className={drawerClass} aria-label="Table of contents">
+        <nav className={drawerClass} aria-label={t("tableOfContents")}>
           <div className={drawerListClass}>
             <TocList
               items={items}

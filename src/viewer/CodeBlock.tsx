@@ -12,9 +12,9 @@ import {
 import { style, useStyles } from "purse-styles";
 import { codeFontFamily } from "../codeFont.js";
 import { lineSymbolMatches, type CodeNote } from "../codeNotes.js";
+import { useText } from "./language.ts";
 import { NoteText, NoteTokens, type Token } from "./notes.tsx";
 import { fenceTitle, pierreShell } from "./pierre.ts";
-import { trackViewerEvent } from "./telemetry.ts";
 
 /** A pseudocode fence with an optional title, highlighted lines, hover notes, and a copy button. */
 export function CodeBlock(props: {
@@ -24,6 +24,7 @@ export function CodeBlock(props: {
   notes: CodeNote[];
   title: string | undefined;
 }) {
+  const t = useText();
   const className = useStyles(codeBlockStyles.root, styles.block);
   const figureClassName = useStyles(pierreShell, styles.figure);
   const titleClassName = useStyles(fenceTitle);
@@ -94,15 +95,13 @@ export function CodeBlock(props: {
           void navigator.clipboard.writeText(props.source).then(
             () => {
               setCopied(true);
-              trackCopy(props.lang);
-              trackViewerEvent({ event: "code_copied" });
             },
             (cause) => console.warn("diffmap copy failed", cause),
           );
         }}
       >
         {copied ? <Check size="sm" /> : <Copy size="sm" />}
-        {copied ? "Copied" : "Copy"}
+        {t(copied ? "copied" : "copy")}
       </Button>
     </figure>
   );
@@ -200,21 +199,3 @@ const styles = {
     },
   }),
 };
-
-declare global {
-  interface Window {
-    /** Vercel Web Analytics, which only diffmap.dev loads. */
-    va?: (
-      command: "event",
-      event: { name: string; data: Record<string, string> },
-    ) => void;
-  }
-}
-
-/**
- * Counts copies on diffmap.dev as a Vercel custom event. Only the fence's
- * language is sent, never the copied text, since gists can hold private code.
- */
-function trackCopy(lang: string) {
-  window.va?.("event", { name: "Copy code", data: { lang } });
-}

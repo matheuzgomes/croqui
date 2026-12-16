@@ -239,7 +239,7 @@ export async function buildSpecPreviews(
   if (build instanceof Error) return build;
   if (build === undefined)
     return new Error(
-      `preview "${refs[0]!.line}" names a preview file, which needs a preview build: add .product-doc/previews.json at the repo root. \`npx product-doc@latest guide previews\` shows how`,
+      `preview "${refs[0]!.line}" names a preview file, which needs a preview build: add .product-doc/previews.json at the repo root`,
     );
   const built = await buildPreviews(build, outDir);
   return built ?? build;

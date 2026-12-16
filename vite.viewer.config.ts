@@ -16,6 +16,8 @@ export default defineConfig({
   build: {
     outDir: path.join(packageRoot, "viewer-dist"),
     emptyOutDir: true,
+    // Read by scripts/bundle.mjs for the package's third-party notices.
+    license: { fileName: "licenses.json" },
     // Shiki grammars and the main chunk are large, but only load from local disk.
     chunkSizeWarningLimit: 4096,
   },

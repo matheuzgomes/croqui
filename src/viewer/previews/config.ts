@@ -1,47 +1,30 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import type { ConfigLoad, DeploymentTarget } from "../../diffmapConfig.js";
+import { useEffect, useState } from "react";
+import type { ConfigLoad } from "../../diffmapConfig.js";
 
 export type { ConfigLoad };
-
-/** Where preview and flow blocks read `.diffmap/config.json`, and, on diffmap.dev, the pull request that fills `previews.preview`. */
-export type PreviewsSource = {
-  load: () => Promise<ConfigLoad>;
-  deployment?: DeploymentTarget;
-  /** A preview page this viewer already knows, such as a shared document's hosted preview build. */
-  page?: string;
-};
 
 let served: Promise<ConfigLoad> | undefined;
 
 /** `serve`'s reading of `.diffmap/config.json`, fetched once per page. */
-const servedConfig: PreviewsSource = {
-  load: () =>
-    (served ??= fetch("/__diffmap/config").then(
-      // SAFETY: `serve` answers with this shape.
-      async (response) => (await response.json()) as ConfigLoad,
-      (error: unknown) => ({ error: String(error) }),
-    )),
-};
-
-export const PreviewsSourceContext =
-  createContext<PreviewsSource>(servedConfig);
-
-export function usePreviewsSource() {
-  return useContext(PreviewsSourceContext);
+function loadConfig(): Promise<ConfigLoad> {
+  return (served ??= fetch("/__diffmap/config").then(
+    // SAFETY: `serve` answers with this shape.
+    async (response) => (await response.json()) as ConfigLoad,
+    (error: unknown) => ({ error: String(error) }),
+  ));
 }
 
 export function useDiffmapConfig() {
-  const { load } = usePreviewsSource();
   const [config, setConfig] = useState<ConfigLoad | undefined>(undefined);
   useEffect(() => {
     let current = true;
-    void load().then((next) => {
+    void loadConfig().then((next) => {
       if (current) setConfig(next);
     });
     return () => {
       current = false;
     };
-  }, [load]);
+  }, []);
   return config;
 }
 

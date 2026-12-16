@@ -20,7 +20,7 @@ import { style, useStyles } from "purse-styles";
 import type { SourceNavigation } from "../annotations.js";
 import { fenceTitle, pierreShell } from "./pierre.js";
 import { ServiceStage, TRAVEL_MS } from "./ServiceStage.tsx";
-import { trackViewerEvent } from "./telemetry.ts";
+import { type MessageKey, useText } from "./language.ts";
 import {
   serviceStateAt,
   type ServiceDiagram,
@@ -30,7 +30,11 @@ import {
 const DWELL_MS = 1200;
 
 /** Names a diff step's side before its caption. */
-const signLabel = { "+": "Added: ", "-": "Removed: ", " ": "" } as const;
+const signLabel: Record<" " | "+" | "-", MessageKey | undefined> = {
+  "+": "stepAdded",
+  "-": "stepRemoved",
+  " ": undefined,
+};
 
 type Phase = "travel" | "settled";
 
@@ -40,11 +44,15 @@ export function ServiceDiagramBlock(
     parsed: ServicesParse;
   } & SourceNavigation,
 ) {
+  const t = useText();
   const error = useStyles(styles.error);
   if (!props.parsed.ok)
     return (
       <div className={error} data-diffmap-kind="services">
-        Line {props.parsed.line}: {props.parsed.reason}
+        {t("parseLineError", {
+          line: props.parsed.line,
+          reason: props.parsed.reason,
+        })}
       </div>
     );
   // Remount on edits so playback restarts and the stage measures new boxes.
@@ -58,6 +66,7 @@ export function ServiceDiagramBlock(
 }
 
 function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
+  const t = useText();
   const diagram = props.diagram;
   const last = diagram.steps.length;
   const reduceMotion = Boolean(useReducedMotion());
@@ -128,7 +137,6 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
     if (playing) return setPlaying(false);
     if (step >= last) goTo(0, false);
     setPlaying(true);
-    trackViewerEvent({ event: "diagram_used", action: "play" });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     // A focused overflow region uses arrows to scroll, not advance playback.
@@ -190,7 +198,7 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
                             : colors.red[11],
                       }}
                     >
-                      {signLabel[current.sign]}
+                      {t(signLabel[current.sign]!)}
                     </Text>
                   )}
                   {current.caption}
@@ -206,11 +214,11 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
         )}
         {last > 0 && (
           <div className={controls}>
-            <Tooltip content="Restart" placement="top">
+            <Tooltip content={t("restart")} placement="top">
               <Button
                 size="sm"
                 variant="quiet"
-                aria-label="Restart"
+                aria-label={t("restart")}
                 isDisabled={step === 0 && !playing}
                 onClick={() => {
                   setPlaying(false);
@@ -220,11 +228,11 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
                 <RotateAntiClockwise size="xs" />
               </Button>
             </Tooltip>
-            <Tooltip content="Previous step (←)" placement="top">
+            <Tooltip content={t("previousStepHint")} placement="top">
               <Button
                 size="sm"
                 variant="quiet"
-                aria-label="Previous step"
+                aria-label={t("previousStep")}
                 isDisabled={step === 0}
                 onClick={prev}
               >
@@ -233,24 +241,24 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
             </Tooltip>
             <Button
               size="sm"
-              aria-label={playing ? "Pause" : "Play"}
+              aria-label={t(playing ? "pause" : "play")}
               onClick={togglePlay}
             >
               {playing ? <Pause size="xs" /> : <Play size="xs" />}
-              {playing ? "Pause" : step >= last ? "Replay" : "Play"}
+              {t(playing ? "pause" : step >= last ? "replay" : "play")}
             </Button>
-            <Tooltip content="Next step (→)" placement="top">
+            <Tooltip content={t("nextStepHint")} placement="top">
               <Button
                 size="sm"
                 variant="quiet"
-                aria-label="Next step"
+                aria-label={t("nextStep")}
                 isDisabled={step >= last}
                 onClick={next}
               >
                 <ChevronRight size="xs" />
               </Button>
             </Tooltip>
-            <div className={scrubber} role="group" aria-label="Steps">
+            <div className={scrubber} role="group" aria-label={t("steps")}>
               {diagram.steps.map((entry, index) => (
                 <Tooltip
                   key={index}
@@ -277,7 +285,10 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
                           ? "done"
                           : "todo"
                     }
-                    aria-label={`Step ${index + 1}: ${signLabel[entry.sign]}${entry.caption}`}
+                    aria-label={t("step", {
+                      number: index + 1,
+                      caption: `${entry.sign === " " ? "" : t(signLabel[entry.sign]!)}${entry.caption}`,
+                    })}
                     aria-current={index + 1 === step ? "step" : undefined}
                     onClick={() => {
                       setPlaying(false);

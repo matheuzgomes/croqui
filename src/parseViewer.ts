@@ -14,8 +14,10 @@ import {
 } from "./annotations.js";
 import { isRev, type Rev } from "./changes.js";
 import { notesProblem } from "./codeNotes.js";
+import { findDecisionProblem } from "./decisions.js";
 import {
   DiffmapAnnotationError,
+  DiffmapDecisionError,
   DiffmapGalleryError,
   DiffmapParseError,
   DiffmapServicesError,
@@ -104,6 +106,8 @@ export type ViewerElementAttrs = {
   summary: string | undefined;
   /** A gallery's `side-by-side`, `grid`, or `carousel`. */
   layout: string | undefined;
+  /** Who took a `::decision`: agent or user. */
+  by: string | undefined;
 };
 
 export function parseViewerDocument(source: string, path = "spec") {
@@ -116,6 +120,9 @@ export function parseViewerDocument(source: string, path = "spec") {
   const galleryProblem = findGalleryProblem(nodes);
   if (galleryProblem !== undefined)
     return new DiffmapGalleryError({ path, reason: galleryProblem });
+  const decisionProblem = findDecisionProblem(nodes);
+  if (decisionProblem !== undefined)
+    return new DiffmapDecisionError({ path, reason: decisionProblem });
   const fences = collectFences(nodes);
   const changeCards: ChangeCard[] = [];
   for (const fence of fences) {
@@ -719,6 +726,7 @@ function elementAttrs(element: ComarkElement): ViewerElementAttrs {
     align: stringAttr(element, "align"),
     summary: stringAttr(element, "summary"),
     layout: undefined,
+    by: stringAttr(element, "by"),
   };
 }
 

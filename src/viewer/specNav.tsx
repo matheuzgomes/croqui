@@ -15,6 +15,7 @@ import {
 } from "maui";
 import { style, useStyles } from "purse-styles";
 import { linkedPage, type SpecPage } from "../spec.js";
+import { useText } from "./language.ts";
 
 /** A spec the viewer shows one page of, and how its host moves between pages. */
 export type SpecNav = {
@@ -85,6 +86,7 @@ export function DocumentLink(props: {
 
 /** Links to the previous and next pages, at the end of a page. */
 export function PageLinks() {
+  const t = useText();
   const spec = useSpec();
   const nav = useStyles(styles.nav);
   const link = useStyles(styles.link);
@@ -106,13 +108,13 @@ export function PageLinks() {
         onClick={(event) => navigateOnClick(event, spec, page)}
       >
         <span className={label}>
-          {direction === "previous" ? "← Previous" : "Next →"}
+          {direction === "previous" ? t("previousPage") : t("nextPage")}
         </span>
         <span className={pageTitle}>{page.title}</span>
       </a>
     );
   return (
-    <nav className={nav} aria-label="Pages" data-diffmap-kind="page-links">
+    <nav className={nav} aria-label={t("pages")} data-diffmap-kind="page-links">
       {item(previous, "previous")}
       {item(next, "next")}
     </nav>

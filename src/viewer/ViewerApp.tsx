@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   backgroundColor,
@@ -9,12 +9,11 @@ import {
   flexItem,
   P,
   proseHtml,
-  proseMaxWidth,
   spacing,
   text,
 } from "maui";
 import { style, useStyles } from "purse-styles";
-import { ALL, WORKING, type Rev } from "../changes.js";
+import { ALL, WORKING } from "../changes.js";
 import type { ViewerDocument } from "../parseViewer.js";
 import { ComarkView } from "./ComarkView.tsx";
 import { SourceDiffPanel, type SourceSelection } from "./SourceDiffPanel.js";
@@ -32,17 +31,17 @@ import {
 } from "./specNav.tsx";
 import { commentsKey, CommentsContext, useCommentStore } from "./comments.ts";
 import { CopyCommentsButton } from "./CopyCommentsButton.tsx";
+import { LanguageButton } from "./LanguageButton.tsx";
+import { useText } from "./language.ts";
+import { agentDecisions } from "../decisions.js";
 import { commentHighlightStyle, PageComments } from "./PageComments.tsx";
 import { DiffButton } from "./DiffButton.tsx";
 import { TocButton } from "./TocButton.tsx";
 import {
   hasTableOfContents,
   TableOfContents,
-  TOC_DOCKED_MAX_WIDTH_PX,
   TOC_SIDE_MARGIN_PX,
 } from "./TableOfContents.tsx";
-import { ViewerModeContext, type ViewerMode } from "./viewerMode.ts";
-import { trackEngagement, trackViewerEvent } from "./telemetry.ts";
 
 type ViewerMeta = {
   title: string;
@@ -52,41 +51,26 @@ type ViewerMeta = {
 
 export function ViewerApp(props: {
   document: ViewerDocument;
-  mode: ViewerMode;
-  title?: string;
-  headerActions?: ReactNode;
-  /** Shown under the table of contents in the narrow-screen drawer, such as a link to the host. */
-  drawerFooter?: ReactNode;
-  /** Changes the Diff button opens before any reference is selected, such as a pull request. */
-  defaultRev?: Rev;
   /** The spec this page belongs to. Its host remounts the viewer for each page. */
   spec?: SpecNav;
   /** Another page of the spec is loading; this one stays up until it is ready. */
   pageLoading?: boolean;
 }) {
+  const t = useText();
   const viewerDocument = props.document;
-  const meta = useViewerMeta(props.mode === "local");
+  const meta = useViewerMeta();
   const [selection, setSelection] = useState<SourceSelection>();
   const [showDiffPanel, setShowDiffPanel] = useState(false);
-  const local = props.mode === "local";
   const documentRev =
-    props.defaultRev ??
     viewerDocument.changeCards[0]?.rev ??
     viewerDocument.references.find((ref) => ref.rev !== undefined)?.rev ??
-    (local ? ALL : WORKING);
+    ALL;
   const [panelRev, setPanelRev] = useState(documentRev);
   // A reference opens its own rev; a rev-less one opens uncommitted changes locally.
   const select = (next: SourceSelection) => {
     setSelection(next);
-    setPanelRev(next.reference.rev ?? (local ? WORKING : documentRev));
+    setPanelRev(next.reference.rev ?? WORKING);
   };
-  // A local viewer always has git changes to show.
-  const hasSourceDiffs =
-    local ||
-    viewerDocument.references.length > 0 ||
-    viewerDocument.changeCards.length > 0 ||
-    props.defaultRev !== undefined;
-  const diffPanelOpen = hasSourceDiffs && showDiffPanel;
   // The panel lists files in the order the rev's changes card asks them to be reviewed.
   const panelReview =
     viewerDocument.changeCards.find(
@@ -95,13 +79,12 @@ export function ViewerApp(props: {
   const body = useStyles(styles.body);
   const [shutDown, setShutDown] = useState(false);
   const parsedTitle =
-    props.title ??
     viewerDocument.headings.find((heading) => heading.level === 1)?.text ??
-    "diffmap";
+    "croqui";
   const spec = props.spec;
   const title = isMultiPage(spec)
     ? spec.title
-    : props.mode === "local" && meta !== undefined
+    : meta !== undefined
       ? meta.title
       : parsedTitle;
   const tabTitle = isMultiPage(spec)
@@ -125,6 +108,7 @@ export function ViewerApp(props: {
   // A spec page uses its own URL, which Copy comments reads back for every page.
   const comments = useCommentStore(
     commentsKey(spec?.href(spec.current) ?? window.location.pathname),
+    agentDecisions(viewerDocument.nodes),
   );
   const reconnecting = useStyles(styles.reconnecting);
   const disconnected = useServerConnection() === "disconnected";
@@ -136,17 +120,6 @@ export function ViewerApp(props: {
   useEffect(() => {
     document.title = tabTitle;
   }, [tabTitle]);
-  // Covers both the Diff button and an annotation click, which also opens the panel.
-  useEffect(() => {
-    if (diffPanelOpen) trackViewerEvent({ event: "diff_opened" });
-  }, [diffPanelOpen]);
-  useEffect(
-    () =>
-      articleRef.current === null
-        ? undefined
-        : trackEngagement(articleRef.current),
-    [],
-  );
 
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
@@ -156,146 +129,120 @@ export function ViewerApp(props: {
 
   if (shutDown) {
     return (
-      <StatusPage tone="neutral" icon={Close} title="Server closed">
-        <P>
-          You closed the server for {title}. Run diffmap serve again to reopen
-          it.
-        </P>
+      <StatusPage tone="neutral" icon={Close} title={t("serverClosed")}>
+        <P>{t("serverClosedBody", { title })}</P>
       </StatusPage>
     );
   }
 
   return (
-    <ViewerModeContext.Provider value={props.mode}>
-      <SpecContext.Provider value={spec}>
-        <CommentsContext.Provider value={comments}>
-          <div className={shell}>
-            <header className={header}>
-              <div className={heading}>
-                {hasToc && (
-                  <TocButton
-                    expanded={tocDrawerOpen}
-                    onClick={() => setTocDrawerOpen(true)}
-                  />
-                )}
-                <div className={titleClass}>{title}</div>
-                {pageLoading && (
-                  <ActivityIndicator size="xs" aria-label="Loading page" />
-                )}
-              </div>
-              <div className={actions}>
-                <CopyCommentsButton
-                  title={title}
-                  source={
-                    local
-                      ? meta?.file
-                      : `${window.location.origin}${window.location.pathname}`
-                  }
+    <SpecContext.Provider value={spec}>
+      <CommentsContext.Provider value={comments}>
+        <div className={shell}>
+          <header className={header}>
+            <div className={heading}>
+              {hasToc && (
+                <TocButton
+                  expanded={tocDrawerOpen}
+                  onClick={() => setTocDrawerOpen(true)}
                 />
-                {hasSourceDiffs && (
-                  <DiffButton
-                    pressed={showDiffPanel}
-                    onClick={() => setShowDiffPanel((open) => !open)}
-                  />
-                )}
-                {props.headerActions}
-                {local && disconnected && (
-                  <div
-                    className={reconnecting}
-                    role="status"
-                    title="The diffmap server stopped. This page reloads when diffmap serve runs again."
-                  >
-                    <ActivityIndicator size="xs" variant="muted" />
-                    Server stopped · reconnecting
-                  </div>
-                )}
-                {local && !disconnected && (
-                  <CloseServerButton
-                    onClick={() => {
-                      trackViewerEvent({ event: "server_closed" });
-                      setServerConnection("closed");
-                      setShutDown(true);
-                      // oxlint-disable-next-line typescript/no-floating-promises -- React click callbacks cannot await the server shutdown request.
-                      void closeViewer();
-                    }}
-                  />
-                )}
-              </div>
-            </header>
-            <div className={stage}>
-              <div className={body} data-has-source-diffs={diffPanelOpen}>
-                <article ref={articleRef} className={article}>
-                  <div
-                    className={prose}
-                    data-has-toc={hasToc ? "true" : "false"}
-                  >
-                    <div className={column}>
-                      <div
-                        ref={contentRef}
-                        className={content}
-                        data-diffmap-kind="page"
-                      >
-                        <ComarkView
-                          document={viewerDocument}
-                          selectedAnnotation={selection?.annotation}
-                          onSelectAnnotation={(line) => {
-                            trackViewerEvent({ event: "reference_opened" });
-                            setShowDiffPanel(true);
-                            select({
-                              annotation: line,
-                              reference: line.references[0]!,
-                            });
-                          }}
-                        />
-                      </div>
-                      <PageLinks />
-                    </div>
-                    <PageComments contentRef={contentRef} />
-                    {hasToc && (
-                      <TableOfContents
-                        headings={viewerDocument.headings}
-                        articleRef={articleRef}
-                        drawerOpen={tocDrawerOpen}
-                        onDrawerOpenChange={setTocDrawerOpen}
-                        drawerFooter={props.drawerFooter}
+              )}
+              <div className={titleClass}>{title}</div>
+              {pageLoading && (
+                <ActivityIndicator size="xs" aria-label={t("loadingPage")} />
+              )}
+            </div>
+            <div className={actions}>
+              <CopyCommentsButton title={title} source={meta?.file} />
+              <LanguageButton />
+              <DiffButton
+                pressed={showDiffPanel}
+                onClick={() => setShowDiffPanel((open) => !open)}
+              />
+              {disconnected && (
+                <div
+                  className={reconnecting}
+                  role="status"
+                  title={t("serverStoppedHint")}
+                >
+                  <ActivityIndicator size="xs" variant="muted" />
+                  {t("serverStopped")}
+                </div>
+              )}
+              {!disconnected && (
+                <CloseServerButton
+                  onClick={() => {
+                    setServerConnection("closed");
+                    setShutDown(true);
+                    // oxlint-disable-next-line typescript/no-floating-promises -- React click callbacks cannot await the server shutdown request.
+                    void closeViewer();
+                  }}
+                />
+              )}
+            </div>
+          </header>
+          <div className={stage}>
+            <div className={body} data-has-source-diffs={showDiffPanel}>
+              <article ref={articleRef} className={article}>
+                <div className={prose} data-has-toc={hasToc ? "true" : "false"}>
+                  <div className={column}>
+                    <div
+                      ref={contentRef}
+                      className={content}
+                      data-diffmap-kind="page"
+                    >
+                      <ComarkView
+                        document={viewerDocument}
+                        selectedAnnotation={selection?.annotation}
+                        onSelectAnnotation={(line) => {
+                          setShowDiffPanel(true);
+                          select({
+                            annotation: line,
+                            reference: line.references[0]!,
+                          });
+                        }}
                       />
-                    )}
+                    </div>
+                    <PageLinks />
                   </div>
-                </article>
-                {diffPanelOpen && (
-                  <SourceDiffPanel
-                    rev={panelRev}
-                    review={panelReview}
-                    onRevChange={
-                      local
-                        ? (rev) => {
-                            trackViewerEvent({ event: "range_changed" });
-                            // A focused reference's lines belong to its own rev.
-                            setSelection(undefined);
-                            setPanelRev(rev);
-                          }
-                        : undefined
-                    }
-                    selection={selection}
-                    onSelect={select}
-                    onClose={() => setShowDiffPanel(false)}
-                  />
-                )}
-              </div>
+                  <PageComments contentRef={contentRef} />
+                  {hasToc && (
+                    <TableOfContents
+                      headings={viewerDocument.headings}
+                      articleRef={articleRef}
+                      drawerOpen={tocDrawerOpen}
+                      onDrawerOpenChange={setTocDrawerOpen}
+                    />
+                  )}
+                </div>
+              </article>
+              {showDiffPanel && (
+                <SourceDiffPanel
+                  rev={panelRev}
+                  review={panelReview}
+                  onRevChange={(rev) => {
+                    // A focused reference's lines belong to its own rev.
+                    setSelection(undefined);
+                    setPanelRev(rev);
+                  }}
+                  selection={selection}
+                  onSelect={select}
+                  onClose={() => setShowDiffPanel(false)}
+                />
+              )}
             </div>
           </div>
-        </CommentsContext.Provider>
-      </SpecContext.Provider>
-    </ViewerModeContext.Provider>
+        </div>
+      </CommentsContext.Provider>
+    </SpecContext.Provider>
   );
 }
 
 const NO_REVIEW: string[] = [];
 
-function useViewerMeta(enabled: boolean) {
+function useViewerMeta() {
   const [meta, setMeta] = useState<ViewerMeta>();
   useEffect(() => {
-    if (!enabled) return;
     // oxlint-disable-next-line typescript/no-floating-promises -- React effects cannot await; this request owns the metadata update.
     void fetch("/__diffmap/meta")
       .then((response) => response.json())
@@ -303,7 +250,7 @@ function useViewerMeta(enabled: boolean) {
         // SAFETY: the diffmap CLI serves this shape from extractTitle.
         setMeta(value as ViewerMeta);
       });
-  }, [enabled]);
+  }, []);
   return meta;
 }
 
@@ -325,8 +272,7 @@ async function closeViewer() {
   await fetch("/__diffmap/shutdown", { method: "POST" });
 }
 
-/** Up to 1.5x the prose column, centered on it, inside the article (`100cqw`) and clear of the TOC. */
-const wideMediaWidth = "min(150%, 100cqw - 2 * var(--diffmap-wide-inset, 0px))";
+const pageWidth = "1040px";
 
 const styles = {
   shell: style(flex({ direction: "column" }), {
@@ -404,18 +350,16 @@ const styles = {
   }),
   prose: style({
     display: "grid",
-    gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${proseMaxWidth}) minmax(0, 1fr)`,
+    gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${pageWidth}) minmax(0, 1fr)`,
     width: "100%",
     maxWidth: "none",
     minWidth: 0,
-    // How far wide media stays from each side of the article, clear of the TOC.
-    "--diffmap-wide-inset": "0px",
     "&[data-has-toc='true']": {
-      gridTemplateColumns: `var(--diffmap-toc-columns, minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr) minmax(0, ${proseMaxWidth}) minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr))`,
-      "--diffmap-wide-inset": `${String(TOC_SIDE_MARGIN_PX)}px`,
+      gridTemplateColumns: `var(--diffmap-toc-columns, minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr) minmax(0, ${pageWidth}) minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr))`,
     },
-    "&:has(> [data-diffmap-kind='toc'][data-docked='true'])": {
-      "--diffmap-wide-inset": `${String(TOC_DOCKED_MAX_WIDTH_PX)}px`,
+    // Room on the left for the table of contents to show its names.
+    "@container (min-width: 1328px)": {
+      "--diffmap-toc-columns": `minmax(240px, 1fr) minmax(0, ${pageWidth}) minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr)`,
     },
     "@media (max-width: 600px)": {
       "--diffmap-toc-columns": "0 minmax(0, 1fr) 0",
@@ -428,6 +372,11 @@ const styles = {
     minWidth: 0,
   }),
   content: style({
+    "& > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6)": {
+      maxWidth: "72ch",
+    },
+    "& > h2": { marginTop: spacing.value(16) },
+    "& > h2:first-child": { marginTop: 0 },
     width: "100%",
     maxWidth: "none",
     minWidth: 0,
@@ -439,15 +388,14 @@ const styles = {
     "& ul > li[data-task]::before, & ol > li[data-task]::before": {
       content: "none",
     },
-    // Previews, galleries, and HTML fill the wide column; an image or diagram
-    // grows to its own width but no wider.
+    // These fill the page's width; text keeps a shorter line.
     "& > :is([data-diffmap-kind='preview'], [data-diffmap-kind='gallery'], [data-diffmap-kind='html'], :has(> [data-diffmap-kind='flow']))":
-      { width: wideMediaWidth, minWidth: "100%", alignSelf: "center" },
+      { width: "100%", minWidth: "100%", alignSelf: "center" },
     "& > :is([data-diffmap-kind='media'], :has(> [data-diffmap-kind='mermaid']))":
       {
         width: "max-content",
         minWidth: "100%",
-        maxWidth: wideMediaWidth,
+        maxWidth: "100%",
         alignSelf: "center",
       },
   }),

@@ -64,50 +64,6 @@ function checkConfig(value: unknown): DiffmapConfig {
   return value as DiffmapConfig;
 }
 
-/** The pull request a spec on diffmap.dev was opened from, which fills `previews.preview`. */
-export type DeploymentTarget = {
-  sha: string;
-  /** The pull request's head branch. */
-  branch?: string;
-  pull?: number;
-};
-
-/**
- * `previews.preview` with its placeholders filled. `{branch}` is the branch
- * name as Vercel and Netlify put it in a hostname: lowercase, with every run of
- * characters other than letters and digits turned into `-`.
- */
-export function deploymentUrl(
-  template: string,
-  target: DeploymentTarget,
-): string | Error {
-  const values: Record<string, string | undefined> = {
-    sha: target.sha,
-    branch:
-      target.branch === undefined
-        ? undefined
-        : target.branch
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, ""),
-    pull: target.pull === undefined ? undefined : String(target.pull),
-  };
-  const missing = new Set<string>();
-  const url = template.replace(/\{(sha|branch|pull)\}/g, (_, name: string) => {
-    const value = values[name];
-    if (value === undefined) {
-      missing.add(name);
-      return "";
-    }
-    return encodeURIComponent(value);
-  });
-  if (missing.size > 0)
-    return new Error(
-      `previews.preview needs ${[...missing].map((name) => `{${name}}`).join(" and ")}, which come from the pull request.`,
-    );
-  return url;
-}
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

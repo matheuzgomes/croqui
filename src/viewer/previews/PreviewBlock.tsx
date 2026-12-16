@@ -1,19 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { colors, spacing, text } from "maui";
 import { style, useStyles } from "purse-styles";
-import { deploymentUrl } from "../../diffmapConfig.js";
 import { isHtmlRef, isUrlRef } from "../../parseFence.js";
 import { fingerprint, type PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
-import { useViewerMode } from "../viewerMode.ts";
-import {
-  storyLabel,
-  storyLabelFromId,
-  useDiffmapConfig,
-  usePreviewsSource,
-} from "./config.ts";
+import { storyLabel, storyLabelFromId, useDiffmapConfig } from "./config.ts";
+import { useText } from "../language.ts";
 import { HtmlFrame } from "./HtmlFrame.tsx";
-import { PreviewFrame, RunLocally } from "./PreviewFrame.tsx";
+import { PreviewFrame } from "./PreviewFrame.tsx";
 import { UrlFrame } from "./UrlFrame.tsx";
 
 /** A `preview` fence: each story or HTML page it lists, live, side by side when they fit. */
@@ -23,7 +17,6 @@ export function PreviewBlock(props: {
   title: string | undefined;
 }) {
   const page = usePreviewPage();
-  const local = useViewerMode() === "local";
   const [catalog, setCatalog] = useState<Map<string, PreviewStoryInfo>>();
   const card = useStyles(pierreShell);
   const caption = useStyles(fenceTitle);
@@ -34,20 +27,10 @@ export function PreviewBlock(props: {
   const cell = useStyles(styles.cell);
   const name = useStyles(styles.name);
   const note = useStyles(styles.note);
-  // A shared document hosts its HTML previews beside its preview build, as `serve` does locally.
-  const hosted = usePreviewsSource().page;
-  const htmlSource = (served: string, shared: string) =>
-    hosted === undefined ? served : new URL(shared, hosted).href;
   const htmlCell = (key: string, label: string, src: string) => (
     <div key={key} className={cell}>
       <div className={name}>{label}</div>
-      {local || hosted !== undefined ? (
-        <HtmlFrame src={src} label={label} />
-      ) : (
-        <Notice>
-          HTML previews show when you <RunLocally />.
-        </Notice>
-      )}
+      <HtmlFrame src={src} label={label} />
     </div>
   );
   return (
@@ -60,10 +43,7 @@ export function PreviewBlock(props: {
           {htmlCell(
             "inline",
             props.title ?? "HTML",
-            htmlSource(
-              `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
-              `inline-html/${fingerprint(props.inlineHtml)}.html`,
-            ),
+            `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
           )}
         </div>
       ) : !props.stories.some((line) => isHtmlRef(line) || isUrlRef(line)) &&
@@ -83,10 +63,7 @@ export function PreviewBlock(props: {
               return htmlCell(
                 id,
                 id.split("/").at(-1) ?? id,
-                htmlSource(
-                  `/__diffmap/html/${encodedPath(id)}`,
-                  `html/${encodedPath(id)}`,
-                ),
+                `/__diffmap/html/${encodedPath(id)}`,
               );
             const info = catalog?.get(id);
             const label =
@@ -125,55 +102,19 @@ export function PreviewBlock(props: {
 
 /** The preview page's URL, or why a block can't show live UI here. */
 export function usePreviewPage(): { url: string } | { message: ReactNode } {
-  const mode = useViewerMode();
-  const { deployment, page } = usePreviewsSource();
+  const t = useText();
   const config = useDiffmapConfig();
-  if (page !== undefined) return { url: page };
-  if (mode !== "local" && (mode !== "github" || deployment === undefined))
-    return {
-      message: (
-        <Notice>
-          Live previews show when you <RunLocally />.
-        </Notice>
-      ),
-    };
-  if (config === undefined) return { message: <Notice>Loading…</Notice> };
+  if (config === undefined) return { message: <Notice>{t("loading")}</Notice> };
   if ("error" in config)
     return {
-      message: <Notice>Can't read .diffmap/config.json: {config.error}</Notice>,
-    };
-  if (deployment === undefined) {
-    const url = config.config.previews?.local;
-    if (url === undefined)
-      return {
-        message: (
-          <Notice>
-            Add previews.local to .diffmap/config.json, the URL of the app's
-            preview page, such as http://localhost:5173/previews.html.
-          </Notice>
-        ),
-      };
-    return { url };
-  }
-  const template = config.config.previews?.preview;
-  if (template === undefined)
-    return {
       message: (
-        <Notice>
-          This repo's .diffmap/config.json has no previews.preview, the URL of
-          the preview page on each pull request's deployment. Until it does,
-          live previews show when you <RunLocally />.
-        </Notice>
+        <Notice>{t("previewConfigError", { error: config.error })}</Notice>
       ),
     };
-  const url = deploymentUrl(template, deployment);
-  if (url instanceof Error)
+  const url = config.config.previews?.local;
+  if (url === undefined)
     return {
-      message: (
-        <Notice>
-          {url.message} Open this spec from its pull request, or <RunLocally />.
-        </Notice>
-      ),
+      message: <Notice>{t("previewConfigMissing")}</Notice>,
     };
   return { url };
 }

@@ -10,8 +10,7 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { DiffmapServeError } from "./errors.js";
-import { createWebsiteServer } from "./website/server.js";
-import { startServer, type DiffmapServer, type ViewerEvent } from "./serve.js";
+import { startServer, type DiffmapServer } from "./serve.js";
 
 const execFileAsync = promisify(execFile);
 const srcDir = fileURLToPath(new URL(".", import.meta.url));
@@ -19,109 +18,6 @@ const packageRoot = path.resolve(srcDir, "..");
 const cliPath = path.join(srcDir, "cli.ts");
 const sampleSpec = path.join(packageRoot, "fixtures", "sample-spec");
 const localUrlPattern = /http:\/\/127\.0\.0\.1:\d+/g;
-
-test("website hosts keep Diffmap home and shared routes separate from Productdoc", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "website-hosts-"));
-  await fs.mkdir(path.join(dir, "pages"));
-  for (const [file, body] of Object.entries({
-    "viewer.html": "Original Diffmap landing and shared viewer",
-    "pages/index.html": "Productdoc homepage",
-    "pages/index.md": "# Productdoc homepage",
-    "pages/docs--install.html": "Install Productdoc",
-    "llms.txt": "Productdoc agent discovery",
-  })) {
-    await fs.writeFile(path.join(dir, file), body);
-  }
-  const server = createWebsiteServer(dir);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = boundPort(server);
-  const request = (
-    host: string,
-    pathname = "/",
-    method = "GET",
-    accept = "text/html",
-  ) =>
-    new Promise<{ status: number; body: string; location: string | undefined }>(
-      (resolve, reject) => {
-        const req = http.request(
-          {
-            hostname: "127.0.0.1",
-            port,
-            path: pathname,
-            method,
-            headers: { host, accept },
-          },
-          (res) => {
-            let body = "";
-            res.setEncoding("utf8");
-            res.on("data", (chunk: string) => {
-              body += chunk;
-            });
-            res.on("end", () =>
-              resolve({
-                status: res.statusCode!,
-                body,
-                location: res.headers.location,
-              }),
-            );
-          },
-        );
-        req.on("error", reject);
-        req.end();
-      },
-    );
-  try {
-    for (const host of ["diffmap.dev", "WWW.DIFFMAP.DEV:443"]) {
-      for (const pathname of ["/", "/index.html"]) {
-        const response = await request(host, pathname);
-        assert.equal(response.status, 200);
-        assert.equal(
-          response.body,
-          "Original Diffmap landing and shared viewer",
-        );
-        assert.equal(response.location, undefined);
-      }
-      for (const pathname of ["/index.md", "/docs/install", "/llms.txt"]) {
-        const response = await request(host, pathname);
-        assert.equal(response.status, 404);
-        assert.doesNotMatch(response.body, /Productdoc/);
-      }
-      assert.equal((await request(host, "/", "HEAD")).body, "");
-    }
-    for (const host of ["productdoc.dev", "localhost", "diffmap.dev.example"]) {
-      assert.equal((await request(host)).body, "Productdoc homepage");
-      assert.equal(
-        (await request(host, "/", "GET", "text/markdown")).body,
-        "# Productdoc homepage",
-      );
-      assert.equal(
-        (await request(host, "/docs/install")).body,
-        "Install Productdoc",
-      );
-      assert.equal(
-        (await request(host, "/llms.txt")).body,
-        "Productdoc agent discovery",
-      );
-    }
-    for (const host of ["diffmap.dev", "productdoc.dev"]) {
-      for (const pathname of [
-        "/g/example",
-        "/owner/repo/pull/49/spec",
-        "/owner/repo/commit/abc/spec",
-      ]) {
-        const response = await request(host, pathname);
-        assert.equal(response.status, 200);
-        assert.equal(
-          response.body,
-          "Original Diffmap landing and shared viewer",
-        );
-      }
-    }
-  } finally {
-    await closeTcp(server);
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
 
 function httpUrlPort(url: string) {
   const parsed = new URL(url);
@@ -375,12 +271,12 @@ async function withTempSpecs(
 }
 
 test(
-  "diffmap serve prints a free port and list tracks both servers",
+  "serve prints a free port and list tracks both servers",
   { timeout: 90_000 },
   async () => {
     await withTempSpecs(async (firstSpec, secondSpec) => {
       const first = spawnCli(["serve", firstSpec]);
-      const second = spawnCli([secondSpec]);
+      const second = spawnCli(["serve", secondSpec]);
       try {
         const firstUrl = await waitForLocalUrl(first);
         const secondUrl = await waitForLocalUrl(second);
@@ -537,48 +433,6 @@ test(
       assert.deepEqual(preloads, [
         "/__diffmap/document?page=two+words",
         "/__diffmap/spec",
-      ]);
-    } finally {
-      await server.shutdown();
-      await waitForClosed(server);
-    }
-  },
-);
-
-test(
-  "startServer passes on only known viewer events posted as JSON",
-  { timeout: 30_000 },
-  async () => {
-    const events: ViewerEvent[] = [];
-    const server = assertStarted(
-      await startServer({
-        filePath: sampleSpec,
-        workspaceRoot: packageRoot,
-        onViewerEvent: (event) => events.push(event),
-      }),
-    );
-    try {
-      const post = (contentType: string, body: string) =>
-        fetch(`${server.url}/__diffmap/telemetry`, {
-          method: "POST",
-          headers: { "content-type": contentType },
-          body,
-        });
-      const json = (value: unknown) =>
-        post("application/json", JSON.stringify(value));
-      // Unlisted properties are dropped, so the page cannot send anything from the spec.
-      await json({ event: "comment_added", target: "lines", body: "secret" });
-      await json({ event: "code_copied" });
-      // A cross-site form can post text/plain without a CORS preflight, so it must not count.
-      await post("text/plain", JSON.stringify({ event: "code_copied" }));
-      await json({ event: "/etc/passwd" });
-      await json({ event: "comment_added", target: "/etc/passwd" });
-      await json({ event: "comment_added" });
-      await json({ event: "toString" });
-      await post("application/json", "null");
-      assert.deepEqual(events, [
-        { event: "comment_added", target: "lines" },
-        { event: "code_copied" },
       ]);
     } finally {
       await server.shutdown();
@@ -994,3 +848,21 @@ test(
     }
   },
 );
+
+test("the viewer has no telemetry route and its page names no outside host", async () => {
+  const server = assertStarted(
+    await startServer({ filePath: sampleSpec, workspaceRoot: packageRoot }),
+  );
+  try {
+    const posted = await fetch(`${server.url}/__diffmap/telemetry`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ event: "viewer_opened" }),
+    });
+    assert.equal(posted.status, 404);
+    const page = await (await fetch(server.url)).text();
+    assert.deepEqual(page.match(/(?:src|href)="https?:[^"]*"/g) ?? [], []);
+  } finally {
+    await server.shutdown();
+  }
+});

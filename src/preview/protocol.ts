@@ -34,13 +34,8 @@ export type PreviewViewerMessage =
     }
   | { type: "preview-mode"; mode: "live" | "thumbnail" };
 
-/** The pages that may frame the page: the local viewer, which listens on any port, diffmap.dev, and shared documents on share.productdoc.dev. */
+/** The pages that may frame the page: the local viewer, which listens on any port. */
 export function isViewerOrigin(origin: string) {
-  if (
-    origin === "https://www.diffmap.dev" ||
-    origin === "https://share.productdoc.dev"
-  )
-    return true;
   let url: URL;
   try {
     url = new URL(origin);
@@ -55,7 +50,7 @@ export function isViewerOrigin(origin: string) {
 
 /** The `Content-Security-Policy` the page should be served with, so only the viewer can frame it. */
 export const previewFrameAncestors =
-  "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* https://www.diffmap.dev https://share.productdoc.dev";
+  "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*";
 
 export function parseViewerMessage(
   data: unknown,

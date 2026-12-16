@@ -10,6 +10,7 @@ import { lineSymbolMatches, type CodeNote } from "../codeNotes.js";
 import { NoteText, NoteTokens } from "./notes.tsx";
 import { fenceTitle, pierreShell } from "./pierre.js";
 import { useTokenLines } from "./CodeBlock.tsx";
+import { useText } from "./language.ts";
 
 export function CallStackDiff(
   props: {
@@ -19,6 +20,7 @@ export function CallStackDiff(
     title: string | undefined;
   } & SourceNavigation,
 ) {
+  const t = useText();
   const shell = useStyles(pierreShell, styles.shell);
   const titleClassName = useStyles(fenceTitle);
   const rowClassName = useStyles(styles.row);
@@ -38,7 +40,7 @@ export function CallStackDiff(
         className={scrollClassName}
         tabIndex={0}
         role="region"
-        aria-label={props.title ?? "Call stack"}
+        aria-label={props.title ?? t("callStack")}
       >
         <div className={rowsClassName}>
           {props.lines.map((line, index) => {

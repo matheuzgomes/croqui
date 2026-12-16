@@ -1,4 +1,5 @@
 import { colors } from "maui";
+import { translate } from "./language.ts";
 import type { DiagramAnnotation } from "../diagramAnnotations.js";
 import { DiffmapAnnotationError } from "../errors.js";
 
@@ -50,7 +51,10 @@ export function linkDiagram(svg: string, links: DiagramAnnotation[]) {
       const label = element.getAttribute("data-label");
       wrapper.setAttribute(
         "aria-label",
-        `Open source: ${label === null || label.length === 0 ? link.annotation.text : label}`,
+        translate("openSource", {
+          name:
+            label === null || label.length === 0 ? link.annotation.text : label,
+        }),
       );
       if (link.target !== "edge") continue;
       const edgeIndex = Number(link.id);

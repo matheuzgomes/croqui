@@ -22,7 +22,6 @@ import type { SourceNavigation, SourceReference } from "../annotations.js";
 import {
   isCommitRev,
   orderForReview,
-  shortRev,
   summaryFiles,
   type ChangedFile,
   type Changes,
@@ -30,6 +29,7 @@ import {
 } from "../changes.js";
 import { codeFontFamily } from "../codeFont.js";
 import { useChanges } from "./changesSource.ts";
+import { revText, useText } from "./language.ts";
 import { pierreShell } from "./pierre.js";
 
 /**
@@ -40,6 +40,7 @@ import { pierreShell } from "./pierre.js";
 export function ChangesCard(
   props: { rev: Rev; review: string[]; ignore: string[] } & SourceNavigation,
 ) {
+  const t = useText();
   const changes = useChanges(props.rev);
   const [showOther, setShowOther] = useState(false);
   const otherId = useId();
@@ -70,7 +71,7 @@ export function ChangesCard(
         {changes === undefined ? (
           <span className={pending} role="status">
             <ActivityIndicator size="xs" variant="muted" />
-            Loading changes…
+            {t("loadingChanges")}
           </span>
         ) : changes instanceof Error ? (
           <span className={failed} role="status">
@@ -87,12 +88,12 @@ export function ChangesCard(
             aria-controls="source-diff-panel"
             onClick={() =>
               props.onSelectAnnotation({
-                text: "Review",
+                text: t("review"),
                 references: [{ kind: "changes", rev: props.rev }],
               })
             }
           >
-            Review
+            {t("review")}
           </button>
         )}
       </div>
@@ -100,7 +101,7 @@ export function ChangesCard(
         <FileRow key={file.path} file={file} {...rowProps} />
       ))}
       {reviewed.length === 0 && other.length > 0 && (
-        <div className={empty}>No file changes marked as important</div>
+        <div className={empty}>{t("noImportantChanges")}</div>
       )}
       {other.length > 0 && (
         <>
@@ -113,7 +114,9 @@ export function ChangesCard(
           >
             <ChevronRight size="sm" />
             <span className="name">
-              {other.length} other {other.length === 1 ? "file" : "files"}
+              {other.length === 1
+                ? t("otherFilesOne")
+                : t("otherFilesMany", { count: other.length })}
             </span>
             <DiffStat
               additions={other.reduce((sum, file) => sum + file.additions, 0)}
@@ -127,7 +130,7 @@ export function ChangesCard(
                 key="other"
                 id={otherId}
                 role="group"
-                aria-label="Other files"
+                aria-label={t("otherFiles")}
                 style={{ overflow: "hidden" }}
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
@@ -154,6 +157,7 @@ export function ChangesCard(
 function FileRow(
   props: { rev: Rev; file: ChangedFile; dimmed?: boolean } & SourceNavigation,
 ) {
+  const t = useText();
   const row = useStyles(styles.row);
   const muted = useStyles(styles.muted);
   const { file, rev } = props;
@@ -178,7 +182,9 @@ function FileRow(
     >
       <FileIcon path={file.path} />
       <FilePath path={file.path} />
-      {file.status === "deleted" && <span className={muted}>deleted</span>}
+      {file.status === "deleted" && (
+        <span className={muted}>{t("fileDeleted")}</span>
+      )}
       <DiffStat {...file} />
     </button>
   );
@@ -189,6 +195,7 @@ export function ChangesSummary(props: {
   changes: Changes;
   className?: string;
 }) {
+  const t = useText();
   const summary = useStyles(styles.summary);
   const { truncated } = props.changes;
   const files = summaryFiles(props.changes.files);
@@ -197,15 +204,10 @@ export function ChangesSummary(props: {
   const count = files.length;
   return (
     <span className={`${summary} ${props.className ?? ""}`}>
-      <span
-        title={
-          truncated === true
-            ? "GitHub listed only these files. Open the commit on GitHub for the rest."
-            : undefined
-        }
-      >
-        {count}
-        {truncated === true && "+"} {count === 1 ? "file" : "files"} changed
+      <span title={truncated === true ? t("filesTruncated") : undefined}>
+        {t(count === 1 ? "filesChangedOne" : "filesChangedMany", {
+          count: truncated === true ? `${String(count)}+` : count,
+        })}
       </span>
       <DiffStat additions={additions} deletions={deletions} binary={false} />
     </span>
@@ -217,7 +219,7 @@ function revLabel(rev: Rev, changes: Changes | Error | undefined) {
   const single = isCommitRev(rev) && !rev.includes("..");
   if (single && changes !== undefined && !(changes instanceof Error))
     return changes.title;
-  return shortRev(rev).replace("..", "…");
+  return revText(rev).replace("..", "…");
 }
 
 /**
@@ -246,8 +248,9 @@ export function FilePath(props: { path: string }) {
 export function DiffStat(
   props: Pick<ChangedFile, "additions" | "deletions" | "binary">,
 ) {
+  const t = useText();
   const stat = `${useStyles(styles.stat)} stat`;
-  if (props.binary) return <span className={stat}>binary</span>;
+  if (props.binary) return <span className={stat}>{t("fileBinary")}</span>;
   return (
     <span className={stat}>
       {props.additions > 0 && <span className="added">+{props.additions}</span>}

@@ -11,6 +11,7 @@ import { style } from "purse-styles";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import { codeFontFamily } from "../codeFont.js";
 import { diffsTheme } from "./diffsTheme.ts";
+import { translate } from "./language.ts";
 
 // Pierre paints its own white; widgets use the element surface instead.
 const pierreUnsafeCss = `:host { --diffs-font-family: ${codeFontFamily}; --diffs-light-bg: ${backgroundColor.app}; --diffs-dark-bg: ${backgroundColor.app}; }`;
@@ -42,18 +43,27 @@ export const fenceTitle = style(
   { margin: 0, overflowWrap: "anywhere", backgroundColor: colors.gray[2] },
 );
 
+/** Pierre writes its separators in English only, so ours is drawn over an emptied label. */
+function separatorText(selector: string, label: string) {
+  return `${selector} { font-size: 0; }
+${selector}::after { content: ${JSON.stringify(label)}; font-size: var(--diffs-font-size, 13px); }`;
+}
+
 export function pierreDiffOptions(input: {
   themeType: "light" | "dark";
   disableFileHeader: boolean;
+  sideBySide?: boolean;
 }) {
   return {
     theme: diffsTheme,
     themeType: input.themeType,
     overflow: "wrap" as const,
-    diffStyle: "unified" as const,
+    diffStyle: input.sideBySide ? ("split" as const) : ("unified" as const),
     unsafeCSS: `${pierreUnsafeCss}
 [data-diffs-header] [data-additions-count],
-[data-diffs-header] [data-deletions-count] { display: none; }`,
+[data-diffs-header] [data-deletions-count] { display: none; }
+${separatorText("[data-unmodified-lines]", translate("unchangedLines"))}
+${separatorText("[data-expand-all-button]", translate("expandAll"))}`,
     disableFileHeader: input.disableFileHeader,
   };
 }

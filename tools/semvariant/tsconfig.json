@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.json",
-  "compilerOptions": {
-    "types": ["node"],
-    "lib": ["ES2023", "ESNext.Disposable"]
-  },
-  "include": ["*.ts"],
-  "exclude": ["node_modules"]
-}

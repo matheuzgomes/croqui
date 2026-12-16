@@ -33,6 +33,7 @@ import { style, useStyles } from "purse-styles";
 import type { FlowState } from "../../parseFence.js";
 import type { PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
+import { useText } from "../language.ts";
 import { ReviewedCheckbox } from "../ReviewedCheckbox.tsx";
 import { storyLabel, storyLabelFromId, useDiffmapConfig } from "./config.ts";
 import {
@@ -62,6 +63,7 @@ export function FlowBlock(props: {
   states: FlowState[];
   title: string | undefined;
 }) {
+  const t = useText();
   const { states } = props;
   const page = usePreviewPage();
   const config = useDiffmapConfig();
@@ -304,12 +306,12 @@ export function FlowBlock(props: {
           <div
             className={reviewedMark}
             role="img"
-            aria-label={`Reviewed: ${label(index)}`}
+            aria-label={t("flowReviewed", { state: label(index) })}
           >
             <Check size="sm" />
           </div>
         )}
-        <div className={thumbLabel}>{state.action ?? "Start"}</div>
+        <div className={thumbLabel}>{state.action ?? t("flowStart")}</div>
         <button
           type="button"
           className={thumbHit}
@@ -319,7 +321,7 @@ export function FlowBlock(props: {
         <div
           className={thumbReview}
           role="group"
-          aria-label={`Review ${label(index)}`}
+          aria-label={t("flowReview", { state: label(index) })}
         >
           <ReviewedCheckbox
             isSelected={reviewed}
@@ -342,7 +344,7 @@ export function FlowBlock(props: {
         className={card}
         data-diffmap-kind="flow"
         tabIndex={-1}
-        aria-label={props.title ?? "Flow"}
+        aria-label={props.title ?? t("flow")}
         aria-modal={expanded || undefined}
         role={expanded ? "dialog" : undefined}
         onKeyDown={(event) => {
@@ -354,7 +356,7 @@ export function FlowBlock(props: {
       >
         <figcaption className={header}>
           {props.title !== undefined && <span>{props.title}</span>}
-          <nav className={crumbs} aria-label="Steps taken">
+          <nav className={crumbs} aria-label={t("flowStepsTaken")}>
             {ancestry.map((index, position) => (
               <span key={index} className={crumbStep}>
                 {position > 0 && <ChevronRight size="2xs" />}
@@ -370,22 +372,26 @@ export function FlowBlock(props: {
             ))}
           </nav>
           {playing && (
-            <ActivityIndicator size="xs" aria-label="Playing the step" />
+            <ActivityIndicator size="xs" aria-label={t("flowPlayingStep")} />
           )}
           <Button
             size="sm"
             variant="quiet"
-            aria-label={expanded ? "Collapse the flow" : "Expand the flow"}
+            aria-label={t(expanded ? "flowCollapse" : "flowExpand")}
             onClick={() => expand(!expanded)}
           >
             {expanded ? <Close size="xs" /> : <Maximize size="xs" />}
           </Button>
           {!expanded && (
-            <Tooltip content={sidebarOpen ? "Hide states" : "Show states"}>
+            <Tooltip
+              content={t(sidebarOpen ? "flowHideStates" : "flowShowStates")}
+            >
               <Button
                 size="sm"
                 variant="quiet"
-                aria-label={sidebarOpen ? "Hide states" : "Show states"}
+                aria-label={t(
+                  sidebarOpen ? "flowHideStates" : "flowShowStates",
+                )}
                 aria-pressed={sidebarOpen}
                 onClick={() => setSidebarOpen(!sidebarOpen)}
               >
@@ -406,7 +412,7 @@ export function FlowBlock(props: {
               renderWidth={expanded ? viewport?.width : undefined}
               renderHeight={expanded ? viewport?.height : undefined}
               maxHeight={expanded ? undefined : 640}
-              label={`${props.title ?? "Flow"}: ${label(selected)}`}
+              label={`${props.title ?? t("flow")}: ${label(selected)}`}
               onReady={(stories) =>
                 setCatalog(new Map(stories.map((story) => [story.id, story])))
               }
@@ -433,11 +439,11 @@ export function FlowBlock(props: {
                 onClick={() => parent !== undefined && select(parent)}
               >
                 <ArrowLeft size="xs" />
-                Back
+                {t("back")}
               </Button>
               <div className={actions}>
                 {children.length === 0 ? (
-                  <span className={endNote}>End of this path</span>
+                  <span className={endNote}>{t("flowEnd")}</span>
                 ) : (
                   <NextStep
                     steps={children.map((child) => ({
@@ -495,7 +501,7 @@ export function FlowBlock(props: {
               >
                 <nav
                   className={outline}
-                  aria-label="Every state"
+                  aria-label={t("flowEveryState")}
                   onPointerLeave={hidePeek}
                 >
                   {states.map((state, index) => {
@@ -643,6 +649,7 @@ function NextStep(props: {
   steps: { index: number; action: string }[];
   onSelect: (index: number) => void;
 }) {
+  const t = useText();
   const [first, ...rest] = props.steps;
   const segmented = useStyles(styles.segmented);
   return (
@@ -660,7 +667,11 @@ function NextStep(props: {
           <Button
             size="sm"
             variant="primary"
-            aria-label={`${rest.length} other next ${rest.length === 1 ? "step" : "steps"}`}
+            aria-label={
+              rest.length === 1
+                ? t("flowOtherStepsOne")
+                : t("flowOtherStepsMany", { count: rest.length })
+            }
           >
             <ChevronDown size="xs" />
           </Button>

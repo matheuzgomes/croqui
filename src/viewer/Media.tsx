@@ -27,6 +27,7 @@ import { style, useStyles } from "purse-styles";
 import { isLocalMedia, isVideoSource } from "../media.js";
 import type { ViewerElement } from "../parseViewer.js";
 import { fenceTitle, pierreShell } from "./pierre.js";
+import { translate, useText } from "./language.ts";
 
 /** Turns a path written in the spec into a URL. Remote URLs never reach it. */
 export const MediaResolverContext = createContext((src: string) => src);
@@ -45,7 +46,9 @@ type MediaProps = {
 
 function mediaLabel(media: MediaProps) {
   return (
-    media.alt || media.title || (isVideoSource(media.src) ? "Video" : "Image")
+    media.alt ||
+    media.title ||
+    (isVideoSource(media.src) ? translate("video") : translate("image"))
   );
 }
 
@@ -83,11 +86,12 @@ function MediaContent({
 }
 
 function MediaExpandButton(props: { media: MediaProps; onClick: () => void }) {
+  const t = useText();
   return (
     <Button
       size="sm"
       variant="quiet"
-      aria-label={`Full screen: ${mediaLabel(props.media)}`}
+      aria-label={t("fullScreenOf", { name: mediaLabel(props.media) })}
       onClick={props.onClick}
     >
       <Maximize size="xs" />
@@ -97,6 +101,7 @@ function MediaExpandButton(props: { media: MediaProps; onClick: () => void }) {
 
 /** Cards, carousels, and inline media share the dialog and playback handoff. */
 function useExpandedMedia() {
+  const t = useText();
   const [selection, setSelection] = useState<{
     media: MediaProps;
     video: HTMLVideoElement | null | undefined;
@@ -147,7 +152,7 @@ function useExpandedMedia() {
           if (!next) close();
         }}
         size="lg"
-        aria-label={selection ? mediaLabel(selection.media) : "Media"}
+        aria-label={selection ? mediaLabel(selection.media) : t("media")}
         className={dialog}
       >
         <div className={header}>
@@ -158,7 +163,7 @@ function useExpandedMedia() {
             size="sm"
             variant="quiet"
             slot="close"
-            aria-label="Exit full screen"
+            aria-label={t("exitFullScreen")}
           >
             <Close size="xs" />
           </Button>
@@ -278,6 +283,7 @@ function Carousel(props: {
   items: ViewerElement[];
   title: string | undefined;
 }) {
+  const t = useText();
   const [index, setIndex] = useState(0);
   const last = props.items.length - 1;
   const current = props.items[index]!;
@@ -331,22 +337,22 @@ function Carousel(props: {
         <span style={{ marginLeft: "auto" }}>
           {index + 1} / {last + 1}
         </span>
-        <Tooltip content="Previous (←)" placement="top">
+        <Tooltip content={t("previousHint")} placement="top">
           <Button
             size="sm"
             variant="quiet"
-            aria-label="Previous"
+            aria-label={t("previous")}
             isDisabled={index === 0}
             onClick={() => goTo(index - 1)}
           >
             <ChevronLeft size="xs" />
           </Button>
         </Tooltip>
-        <Tooltip content="Next (→)" placement="top">
+        <Tooltip content={t("nextHint")} placement="top">
           <Button
             size="sm"
             variant="quiet"
-            aria-label="Next"
+            aria-label={t("next")}
             isDisabled={index === last}
             onClick={() => goTo(index + 1)}
           >

@@ -9,6 +9,7 @@ import {
   orderForReview,
   summaryFiles,
   revWindow,
+  shortRev,
   windowLabel,
   windowRev,
   type Changes,
@@ -85,20 +86,29 @@ test("range labels run from the diff base to its destination", () => {
     },
   ];
   assert.equal(
-    windowLabel(deltas, { newest: 2, oldest: 3 }),
+    windowLabel(deltas, { newest: 2, oldest: 3 }, shortRev),
     "aaaaaaa…ccccccc",
   );
-  assert.equal(windowLabel(deltas, { newest: 1, oldest: 3 }), "aaaaaaa…Staged");
   assert.equal(
-    windowLabel(deltas, { newest: 0, oldest: 3 }),
+    windowLabel(deltas, { newest: 1, oldest: 3 }, shortRev),
+    "aaaaaaa…Staged",
+  );
+  assert.equal(
+    windowLabel(deltas, { newest: 0, oldest: 3 }, shortRev),
     "aaaaaaa…Unstaged",
   );
   assert.equal(
-    windowLabel(deltas, { newest: 0, oldest: 1 }),
+    windowLabel(deltas, { newest: 0, oldest: 1 }, shortRev),
     "Staged…Unstaged",
   );
-  assert.equal(windowLabel(deltas, { newest: 2, oldest: 2 }), "Newest");
-  assert.equal(windowLabel(deltas, { newest: 0, oldest: 4 }), "All commits");
+  assert.equal(
+    windowLabel(deltas, { newest: 2, oldest: 2 }, shortRev),
+    "Newest",
+  );
+  assert.equal(
+    windowLabel(deltas, { newest: 0, oldest: 4 }, shortRev),
+    "All commits",
+  );
 });
 
 async function withRepo(

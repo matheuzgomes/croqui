@@ -17,7 +17,6 @@ import {
 import { style, useStyles } from "purse-styles";
 import {
   revWindow,
-  shortRev,
   windowLabel,
   windowRev,
   type Delta,
@@ -26,6 +25,7 @@ import {
 } from "../changes.js";
 import { codeFontFamily } from "../codeFont.js";
 import { loadLocalDeltas } from "./changesSource.ts";
+import { revText, useText } from "./language.ts";
 
 const ROW = 28;
 
@@ -35,6 +35,7 @@ const ROW = 28;
  * a window.
  */
 export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
+  const t = useText();
   const [open, setOpen] = useState(false);
   const [deltas, setDeltas] = useState<Delta[] | Error>();
   // The window being dragged; it is applied on release.
@@ -87,8 +88,8 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
   const shown = dragging ?? picked;
   const label =
     list !== undefined && shown !== undefined
-      ? windowLabel(list, shown)
-      : shortRev(props.rev).replace("..", "…");
+      ? windowLabel(list, shown, revText)
+      : revText(props.rev).replace("..", "…");
 
   // Open on the picked rows, even when they sit far down the list.
   const pickedNewest = picked?.newest;
@@ -221,13 +222,13 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
             ref={popover}
             className={float}
             role="dialog"
-            aria-label="Pick changes"
+            aria-label={t("pickChanges")}
             style={anchor}
           >
             {deltas instanceof Error ? (
               <div className={foot}>{deltas.message}</div>
             ) : list === undefined ? (
-              <div className={foot}>Loading changes…</div>
+              <div className={foot}>{t("loadingChanges")}</div>
             ) : (
               <>
                 <button
@@ -239,7 +240,7 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
                   onClick={() => apply({ newest: 0, oldest: list.length - 1 })}
                 >
                   <GitBranch size="sm" />
-                  <span>All commits</span>
+                  <span>{t("revAll")}</span>
                   {shown?.newest === 0 && shown.oldest === list.length - 1 && (
                     <Check size="sm" />
                   )}
@@ -284,9 +285,7 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
                               <span className="subject">{delta.subject}</span>
                             </span>
                           ) : (
-                            <span className="label">
-                              {delta.kind === "staged" ? "Staged" : "Unstaged"}
-                            </span>
+                            <span className="label">{revText(delta.kind)}</span>
                           )}
                           <span className="stat">
                             {delta.additions > 0 && (
@@ -315,7 +314,7 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
                           type="button"
                           className={handle}
                           style={{ top: shown.newest * ROW }}
-                          aria-label="Newest change in the range"
+                          aria-label={t("newestInRange")}
                           onPointerDown={(event) => dragHandle(event, "newest")}
                           onKeyDown={(event) => {
                             const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -328,7 +327,7 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
                           type="button"
                           className={handle}
                           style={{ top: (shown.oldest + 1) * ROW }}
-                          aria-label="Oldest change in the range"
+                          aria-label={t("oldestInRange")}
                           onPointerDown={(event) => dragHandle(event, "oldest")}
                           onKeyDown={(event) => {
                             const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -341,9 +340,7 @@ export function RangePicker(props: { rev: Rev; onChange: (rev: Rev) => void }) {
                     )}
                   </div>
                 </div>
-                <div className={foot}>
-                  Click a change, or drag the handles for a range.
-                </div>
+                <div className={foot}>{t("rangeHint")}</div>
               </>
             )}
           </div>,

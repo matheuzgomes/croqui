@@ -13,7 +13,6 @@ import { DiffmapMermaidError, DiffmapServicesError } from "./errors.js";
 import { themeMermaidSvg } from "./mermaidTheme.js";
 import { collectMedia, parseViewerDocument } from "./parseViewer.js";
 import { serviceStateAt } from "./services.js";
-import { shareMarkdownFile } from "./share.js";
 import { startServer } from "./serve.js";
 
 const execFileAsync = promisify(execFile);
@@ -202,9 +201,14 @@ test("a parsed mermaid diagram, themed, matches drawing it in that theme", async
     ];
     for (const [index, source] of drawn.entries()) {
       if (source === undefined) continue;
+      const themed = themeMermaidSvg(parsed[index]!, theme);
+      assert.doesNotMatch(themed, /@import|https?:\/\/fonts/);
       assert.equal(
-        themeMermaidSvg(parsed[index]!, theme),
-        renderMermaidSVG(source, { ...theme, transparent: true }),
+        themed,
+        renderMermaidSVG(source, { ...theme, transparent: true }).replace(
+          /@import url\('[^']*'\);/g,
+          "",
+        ),
       );
     }
   }
@@ -1014,7 +1018,7 @@ test("parseViewerDocument fails on broken mermaid with file and diagram", () => 
   assert.match(String(parsed.reason), /Invalid mermaid header: "flwochart TD"/);
   assert.equal(
     parsed.message,
-    'product-doc could not parse mermaid in broken.md (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.',
+    'croqui could not parse mermaid in broken.md (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.',
   );
 });
 
@@ -1062,172 +1066,6 @@ test("startServer does not listen when mermaid is invalid", async () => {
     if (!(started instanceof DiffmapMermaidError)) return;
     assert.equal(started.path, page);
     assert.equal(started.where, "diagram 1, line 3");
-  });
-});
-
-test("shareMarkdownFile does not call gh when mermaid is invalid", async () => {
-  await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
-    const shared = await shareMarkdownFile({
-      workspaceRoot: packageRoot,
-      filePath: dir,
-      isPublic: false,
-    });
-    assert.equal(shared instanceof DiffmapMermaidError, true);
-    if (!(shared instanceof DiffmapMermaidError)) return;
-    assert.equal(shared.path, page);
-  });
-});
-
-test("shareMarkdownFile uploads the files excerpts and rev-less references read", async () => {
-  const spec = [
-    "# Shared",
-    "",
-    "See [[src/share.ts#shareMarkdownFile]].",
-    "",
-    "```1:3:src/changes.ts",
-    "```",
-    "",
-  ].join("\n");
-  await withTempSpec(spec, async (dir) => {
-    const uploaded = path.join(dir, "uploaded");
-    await fs.mkdir(uploaded);
-    const gh = path.join(dir, "gh");
-    await fs.writeFile(
-      gh,
-      [
-        "#!/bin/sh",
-        'if [ "$1" = auth ]; then exit 0; fi',
-        `for arg; do case "$arg" in *.json) cp "$arg" ${JSON.stringify(uploaded)};; esac; done`,
-        "echo https://gist.github.com/0123456789abcdef0123456789abcdef",
-      ].join("\n"),
-      { mode: 0o755 },
-    );
-    const originalPath = process.env.PATH;
-    process.env.PATH = `${dir}${path.delimiter}${originalPath ?? ""}`;
-    try {
-      const shared = await shareMarkdownFile({
-        workspaceRoot: packageRoot,
-        filePath: dir,
-        isPublic: false,
-      });
-      assert.equal(shared instanceof Error, false, String(shared));
-    } finally {
-      process.env.PATH = originalPath;
-    }
-    const files: unknown = JSON.parse(
-      await fs.readFile(path.join(uploaded, "diffmap-files.json"), "utf8"),
-    );
-    assert.deepEqual(files, {
-      "src/share.ts": await fs.readFile(
-        path.join(packageRoot, "src/share.ts"),
-        "utf8",
-      ),
-      "src/changes.ts": await fs.readFile(
-        path.join(packageRoot, "src/changes.ts"),
-        "utf8",
-      ),
-    });
-  });
-});
-
-test("serve and share preserve unchanged supporting files at their pinned snapshots", async () => {
-  await withTempSpec("# Snapshots\n", async (dir) => {
-    const git = async (...args: string[]) =>
-      (await execFileAsync("git", args, { cwd: dir })).stdout.trim();
-    await git("init", "-q");
-    await git("config", "user.email", "test@example.com");
-    await git("config", "user.name", "Test");
-    await fs.writeFile(path.join(dir, "helper.ts"), "historical\nhelper\n");
-    await fs.writeFile(path.join(dir, "other.ts"), "support\n");
-    await fs.writeFile(path.join(dir, "entry.ts"), "before\n");
-    await git("add", ".");
-    await git("commit", "-qm", "Initial");
-    const base = await git("rev-parse", "HEAD");
-    await fs.writeFile(path.join(dir, "entry.ts"), "after\n");
-    await git("commit", "-qam", "Entry only");
-    const sha = await git("rev-parse", "HEAD");
-    await fs.writeFile(
-      path.join(dir, "README.md"),
-      `# Snapshots\n\n[[${sha}:helper.ts#L1-L2]]\n`,
-    );
-    await fs.writeFile(
-      path.join(dir, "02-other.md"),
-      `# Other\n\n[[${sha}:other.ts]]\n`,
-    );
-    await fs.writeFile(path.join(dir, "helper.ts"), "WORKTREE ONLY\n");
-
-    const server = await startServer({
-      filePath: dir,
-      workspaceRoot: dir,
-      port: 0,
-    });
-    assert.ok(!(server instanceof Error), String(server));
-    try {
-      for (const rev of [sha, `${base}..${sha}`]) {
-        const response: Response = await fetch(
-          `${server.url}/__diffmap/source?${new URLSearchParams({ rev, path: "helper.ts", start: "1", end: "2" })}`,
-        );
-        assert.equal(response.status, 200);
-        assert.deepEqual(await response.json(), {
-          definition: {
-            path: "helper.ts",
-            contents: "historical\nhelper\n",
-            start: 1,
-            end: 2,
-          },
-        });
-      }
-      const invalid: Record<string, string>[] = [
-        { rev: sha, path: "helper.ts", end: "3" },
-        { rev: sha, path: "missing.ts" },
-        { rev: sha, path: "../outside.ts" },
-        { rev: "HEAD", path: "helper.ts" },
-      ];
-      for (const params of invalid) {
-        const response: Response = await fetch(
-          `${server.url}/__diffmap/source?${new URLSearchParams(params)}`,
-        );
-        assert.equal(response.status, 400);
-      }
-    } finally {
-      await server.shutdown();
-    }
-
-    const uploaded = path.join(dir, "uploaded");
-    await fs.mkdir(uploaded);
-    await fs.writeFile(
-      path.join(dir, "gh"),
-      [
-        "#!/bin/sh",
-        'if [ "$1" = auth ]; then exit 0; fi',
-        `for arg; do case "$arg" in *.json) cp "$arg" ${JSON.stringify(uploaded)};; esac; done`,
-        "echo https://gist.github.com/0123456789abcdef0123456789abcdef",
-      ].join("\n"),
-      { mode: 0o755 },
-    );
-    const originalPath = process.env.PATH;
-    process.env.PATH = `${dir}${path.delimiter}${originalPath ?? ""}`;
-    try {
-      const shared = await shareMarkdownFile({
-        filePath: dir,
-        workspaceRoot: dir,
-        isPublic: false,
-      });
-      assert.ok(!(shared instanceof Error), String(shared));
-    } finally {
-      process.env.PATH = originalPath;
-    }
-    const saved = JSON.parse(
-      await fs.readFile(path.join(uploaded, "diffmap-changes.json"), "utf8"),
-    );
-    assert.deepEqual(saved[sha].sources, {
-      "helper.ts": "historical\nhelper\n",
-      "other.ts": "support\n",
-    });
-    assert.deepEqual(
-      saved[sha].files.map((file: { path: string }) => file.path),
-      ["entry.ts"],
-    );
   });
 });
 
@@ -1316,62 +1154,82 @@ test("parseViewerDocument rejects galleries without a known layout or with prose
   }
 });
 
-test("shareMarkdownFile refuses local media before calling gh", async () => {
-  const spec = [
-    "![Remote](https://example.com/a.png)",
-    "",
-    ":::gallery side-by-side",
-    "![Before](media/before.png)",
-    "![After](../after.mp4)",
-    ":::",
-    "",
-  ].join("\n");
-  await withTempSpec(spec, async (dir) => {
-    const shared = await shareMarkdownFile({
-      workspaceRoot: packageRoot,
-      filePath: dir,
-      isPublic: false,
-    });
-    assert.equal(
-      String(shared),
-      "DiffmapShareError: product-doc share failed: a shared gist cannot show local images or videos (media/before.png, ../after.mp4 in README.md). Link them by https URL, or view the spec with serve",
-    );
-  });
-});
-
 function mermaidCliMessage(filePath: string) {
-  return `product-doc could not parse mermaid in ${filePath} (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.`;
+  return `croqui could not parse mermaid in ${filePath} (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.`;
 }
 
-test("diffmap serve exits non-zero on broken mermaid", async () => {
+test("serve exits non-zero on broken mermaid", async () => {
   await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
     const result = await runCli(["serve", dir]);
     assert.equal(result.exitCode, 1);
     assert.equal(
       `${result.stdout}${result.stderr}`,
-      `Error (DIFFMAP): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^diffmap /, "")}\n`,
+      `croqui: ${mermaidCliMessage(page)}\n`,
     );
   });
 });
 
-test("bare diffmap <spec> exits non-zero on broken mermaid", async () => {
-  await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
-    const result = await runCli([dir]);
-    assert.equal(result.exitCode, 1);
-    assert.equal(
-      `${result.stdout}${result.stderr}`,
-      `Error (DIFFMAP): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^diffmap /, "")}\n`,
+test("serve preserves unchanged supporting files at their pinned snapshots", async () => {
+  await withTempSpec("# Snapshots\n", async (dir) => {
+    const git = async (...args: string[]) =>
+      (await execFileAsync("git", args, { cwd: dir })).stdout.trim();
+    await git("init", "-q");
+    await git("config", "user.email", "test@example.com");
+    await git("config", "user.name", "Test");
+    await fs.writeFile(path.join(dir, "helper.ts"), "historical\nhelper\n");
+    await fs.writeFile(path.join(dir, "other.ts"), "support\n");
+    await fs.writeFile(path.join(dir, "entry.ts"), "before\n");
+    await git("add", ".");
+    await git("commit", "-qm", "Initial");
+    const base = await git("rev-parse", "HEAD");
+    await fs.writeFile(path.join(dir, "entry.ts"), "after\n");
+    await git("commit", "-qam", "Entry only");
+    const sha = await git("rev-parse", "HEAD");
+    await fs.writeFile(
+      path.join(dir, "README.md"),
+      `# Snapshots\n\n[[${sha}:helper.ts#L1-L2]]\n`,
     );
-  });
-});
+    await fs.writeFile(
+      path.join(dir, "02-other.md"),
+      `# Other\n\n[[${sha}:other.ts]]\n`,
+    );
+    await fs.writeFile(path.join(dir, "helper.ts"), "WORKTREE ONLY\n");
 
-test("diffmap share exits non-zero on broken mermaid", async () => {
-  await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
-    const result = await runCli(["share", dir]);
-    assert.equal(result.exitCode, 1);
-    assert.equal(
-      `${result.stdout}${result.stderr}`.trimEnd(),
-      `code: DIFFMAP\nmessage: ${JSON.stringify(mermaidCliMessage(page))}`,
-    );
+    const server = await startServer({
+      filePath: dir,
+      workspaceRoot: dir,
+      port: 0,
+    });
+    assert.ok(!(server instanceof Error), String(server));
+    try {
+      for (const rev of [sha, `${base}..${sha}`]) {
+        const response: Response = await fetch(
+          `${server.url}/__diffmap/source?${new URLSearchParams({ rev, path: "helper.ts", start: "1", end: "2" })}`,
+        );
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), {
+          definition: {
+            path: "helper.ts",
+            contents: "historical\nhelper\n",
+            start: 1,
+            end: 2,
+          },
+        });
+      }
+      const invalid: Record<string, string>[] = [
+        { rev: sha, path: "helper.ts", end: "3" },
+        { rev: sha, path: "missing.ts" },
+        { rev: sha, path: "../outside.ts" },
+        { rev: "HEAD", path: "helper.ts" },
+      ];
+      for (const params of invalid) {
+        const response: Response = await fetch(
+          `${server.url}/__diffmap/source?${new URLSearchParams(params)}`,
+        );
+        assert.equal(response.status, 400);
+      }
+    } finally {
+      await server.shutdown();
+    }
   });
 });
